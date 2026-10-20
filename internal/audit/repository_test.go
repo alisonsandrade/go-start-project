@@ -187,7 +187,15 @@ func TestAuditRepository_List(t *testing.T) {
 
 		userID := uuid.New()
 		tenantID := uuid.New()
-		tokenStr, err := token.GenerateToken(userID, "user@test.com", uuid.New(), cfg.JWTSecret, 1, tenantID)
+		tokenStr, err := token.GenerateToken(
+			userID,
+			"user@test.com",
+			uuid.New(),
+			cfg.JWTSecret,
+			1,
+			false,
+			tenantID,
+		)
 		assert.NoError(t, err)
 
 		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

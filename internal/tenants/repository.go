@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/alisonsandrade/go-start-project/internal/platform/database"
 	"github.com/alisonsandrade/go-start-project/internal/tenants/domain"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -27,18 +28,21 @@ func NewRepository(db *gorm.DB) Repository {
 }
 
 func (r *repository) Create(ctx context.Context, tenant *domain.Tenant) error {
-	return r.db.WithContext(ctx).Create(tenant).Error
+	db := database.ExtractTx(ctx, r.db)
+	return db.WithContext(ctx).Create(tenant).Error
 }
 
 func (r *repository) Update(ctx context.Context, tenant *domain.Tenant) error {
-	return r.db.WithContext(ctx).
+	db := database.ExtractTx(ctx, r.db)
+	return db.WithContext(ctx).
 		Model(tenant).
 		Select("name", "document", "settings").
 		Updates(tenant).Error
 }
 
 func (r *repository) Delete(ctx context.Context, id uuid.UUID) error {
-	return r.db.WithContext(ctx).Delete(&domain.Tenant{}, "id = ?", id).Error
+	db := database.ExtractTx(ctx, r.db)
+	return db.WithContext(ctx).Delete(&domain.Tenant{}, "id = ?", id).Error
 }
 
 func (r *repository) FindByID(ctx context.Context, id uuid.UUID) (*domain.Tenant, error) {

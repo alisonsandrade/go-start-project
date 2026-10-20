@@ -13,6 +13,7 @@ import (
 	baseDomain "github.com/alisonsandrade/go-start-project/internal/domain"
 	usersDomain "github.com/alisonsandrade/go-start-project/internal/users/domain"
 	pkgDomain "github.com/alisonsandrade/go-start-project/pkg/domain"
+	"github.com/alisonsandrade/go-start-project/pkg/token"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -22,7 +23,7 @@ import (
 
 type MockTransactionManager struct{ mock.Mock }
 
-func (m *MockTransactionManager) Transaction(ctx context.Context, fn func(txCtx context.Context) error) error {
+func (m *MockTransactionManager) DoInTx(ctx context.Context, fn func(txCtx context.Context) error) error {
 	return fn(ctx)
 }
 
@@ -37,6 +38,14 @@ func (m *MockUserRepo) Update(ctx context.Context, u *usersDomain.User) error {
 }
 
 func (m *MockUserRepo) FindByEmail(ctx context.Context, email string) (*usersDomain.User, error) {
+	args := m.Called(ctx, email)
+	if u := args.Get(0); u != nil {
+		return u.(*usersDomain.User), args.Error(1)
+	}
+	return nil, args.Error(1)
+}
+
+func (m *MockUserRepo) FindGlobalByEmail(ctx context.Context, email string) (*usersDomain.User, error) {
 	args := m.Called(ctx, email)
 	if u := args.Get(0); u != nil {
 		return u.(*usersDomain.User), args.Error(1)
@@ -98,7 +107,8 @@ func TestAuthService_Register(t *testing.T) {
 		userRepo := new(MockUserRepo)
 		tokenRepo := new(MockTokenRepo)
 		mailer := new(MockMailer)
-		svc := auth.NewAuthService(userRepo, tokenRepo, testConfig, mailer)
+		tx := new(MockTransactionManager)
+		svc := auth.NewAuthService(userRepo, tokenRepo, testConfig, mailer, tx)
 
 		req := domain.RegisterRequest{
 			Name:     "Alison Silva",
@@ -107,9 +117,13 @@ func TestAuthService_Register(t *testing.T) {
 		}
 		roleID := uuid.New()
 
-		userRepo.On("FindByEmail", mock.Anything, req.Email).Return(nil, nil)
+		userRepo.On("FindGlobalByEmail", mock.Anything, req.Email).Return(nil, nil)
 		userRepo.On("GetDefaultRoleID", mock.Anything).Return(roleID, nil)
-		userRepo.On("Create", mock.Anything, mock.AnythingOfType("*domain.User")).Return(nil)
+		userRepo.On("Create", mock.Anything, mock.AnythingOfType("*domain.User")).
+			Run(func(args mock.Arguments) {
+				args.Get(1).(*usersDomain.User).TenantID = token.DefaultTenantID
+			}).
+			Return(nil)
 		tokenRepo.On("Create", mock.Anything, mock.AnythingOfType("*domain.RefreshToken")).Return(nil)
 
 		resp, err := svc.Register(context.Background(), req)
@@ -122,10 +136,10 @@ func TestAuthService_Register(t *testing.T) {
 
 	t.Run("fails when email already exists", func(t *testing.T) {
 		userRepo := new(MockUserRepo)
-		svc := auth.NewAuthService(userRepo, nil, testConfig, nil)
+		svc := auth.NewAuthService(userRepo, nil, testConfig, nil, nil)
 
 		req := domain.RegisterRequest{Email: "existente@example.com"}
-		userRepo.On("FindByEmail", mock.Anything, req.Email).Return(&usersDomain.User{}, nil)
+		userRepo.On("FindGlobalByEmail", mock.Anything, req.Email).Return(&usersDomain.User{}, nil)
 
 		resp, err := svc.Register(context.Background(), req)
 
@@ -135,11 +149,11 @@ func TestAuthService_Register(t *testing.T) {
 
 	t.Run("fail when repository returns an error get email", func(t *testing.T) {
 		userRepo := new(MockUserRepo)
-		svc := auth.NewAuthService(userRepo, nil, testConfig, nil)
+		svc := auth.NewAuthService(userRepo, nil, testConfig, nil, nil)
 
 		req := domain.RegisterRequest{Email: "test@example.com"}
 
-		userRepo.On("FindByEmail", mock.Anything, req.Email).Return(nil, errors.New("database down"))
+		userRepo.On("FindGlobalByEmail", mock.Anything, req.Email).Return(nil, errors.New("database down"))
 		resp, err := svc.Register(context.Background(), req)
 
 		assert.Nil(t, resp)
@@ -148,10 +162,10 @@ func TestAuthService_Register(t *testing.T) {
 
 	t.Run("fails when email is invalid according to the value object", func(t *testing.T) {
 		userRepo := new(MockUserRepo)
-		svc := auth.NewAuthService(userRepo, nil, testConfig, nil)
+		svc := auth.NewAuthService(userRepo, nil, testConfig, nil, nil)
 		req := domain.RegisterRequest{Email: "email-invalido"}
 
-		userRepo.On("FindByEmail", mock.Anything, req.Email).Return(nil, nil)
+		userRepo.On("FindGlobalByEmail", mock.Anything, req.Email).Return(nil, nil)
 
 		resp, err := svc.Register(context.Background(), req)
 
@@ -161,14 +175,14 @@ func TestAuthService_Register(t *testing.T) {
 
 	t.Run("fails when password is invalid according to the value object", func(t *testing.T) {
 		userRepo := new(MockUserRepo)
-		svc := auth.NewAuthService(userRepo, nil, testConfig, nil)
+		svc := auth.NewAuthService(userRepo, nil, testConfig, nil, nil)
 
 		req := domain.RegisterRequest{
 			Email:    "valido@example.com",
 			Password: "curta",
 		}
 
-		userRepo.On("FindByEmail", mock.Anything, req.Email).Return(nil, nil)
+		userRepo.On("FindGlobalByEmail", mock.Anything, req.Email).Return(nil, nil)
 
 		resp, err := svc.Register(context.Background(), req)
 
@@ -178,14 +192,14 @@ func TestAuthService_Register(t *testing.T) {
 
 	t.Run("fails when the default role cannot be retrieved", func(t *testing.T) {
 		userRepo := new(MockUserRepo)
-		svc := auth.NewAuthService(userRepo, nil, testConfig, nil)
+		svc := auth.NewAuthService(userRepo, nil, testConfig, nil, nil)
 
 		req := domain.RegisterRequest{
 			Email:    "valido@example.com",
 			Password: "SenhaMuitoForte123!",
 		}
 
-		userRepo.On("FindByEmail", mock.Anything, req.Email).Return(nil, nil)
+		userRepo.On("FindGlobalByEmail", mock.Anything, req.Email).Return(nil, nil)
 		userRepo.On("GetDefaultRoleID", mock.Anything).Return(uuid.Nil, errors.New("role not found"))
 
 		resp, err := svc.Register(context.Background(), req)
@@ -196,7 +210,7 @@ func TestAuthService_Register(t *testing.T) {
 
 	t.Run("fail trying create a new user", func(t *testing.T) {
 		userRepo := new(MockUserRepo)
-		svc := auth.NewAuthService(userRepo, nil, testConfig, nil)
+		svc := auth.NewAuthService(userRepo, nil, testConfig, nil, nil)
 
 		req := domain.RegisterRequest{
 			Name:     "Alison Silva",
@@ -204,7 +218,7 @@ func TestAuthService_Register(t *testing.T) {
 			Password: "strongPassword123!",
 		}
 
-		userRepo.On("FindByEmail", mock.Anything, req.Email).Return(nil, nil)
+		userRepo.On("FindGlobalByEmail", mock.Anything, req.Email).Return(nil, nil)
 		userRepo.On("GetDefaultRoleID", mock.Anything).Return(uuid.Nil, nil)
 		userRepo.On("Create", mock.Anything, mock.AnythingOfType("*domain.User")).Return(errors.New("error create a new user"))
 
@@ -218,7 +232,7 @@ func TestAuthService_Register(t *testing.T) {
 func TestAuthService_Login(t *testing.T) {
 	t.Run("fails with an invalid email", func(t *testing.T) {
 		userRepo := new(MockUserRepo)
-		svc := auth.NewAuthService(userRepo, nil, testConfig, nil)
+		svc := auth.NewAuthService(userRepo, nil, testConfig, nil, nil)
 
 		resp, err := svc.Login(context.Background(), domain.LoginRequest{
 			Email: "email-invalido", Password: "qualquercoisa",
@@ -231,18 +245,21 @@ func TestAuthService_Login(t *testing.T) {
 	t.Run("logs in successfully with valid credentials", func(t *testing.T) {
 		userRepo := new(MockUserRepo)
 		tokenRepo := new(MockTokenRepo)
-		svc := auth.NewAuthService(userRepo, tokenRepo, testConfig, nil)
+		svc := auth.NewAuthService(userRepo, tokenRepo, testConfig, nil, nil)
 
 		email, _ := pkgDomain.NewEmail("valid@example.com")
 		pwd, _ := pkgDomain.NewPassword("correctPassword123!")
 		user := &usersDomain.User{
-			BaseModelTenant: baseDomain.BaseModelTenant{BaseModel: baseDomain.BaseModel{ID: uuid.New()}},
-			Email:           email,
-			Password:        pwd,
-			IsActive:        true,
+			BaseModelTenant: baseDomain.BaseModelTenant{
+				BaseModel: baseDomain.BaseModel{ID: uuid.New()},
+				TenantID:  token.DefaultTenantID,
+			},
+			Email:    email,
+			Password: pwd,
+			IsActive: true,
 		}
 
-		userRepo.On("FindByEmail", mock.Anything, email.String()).Return(user, nil)
+		userRepo.On("FindGlobalByEmail", mock.Anything, email.String()).Return(user, nil)
 		tokenRepo.On("Create", mock.Anything, mock.AnythingOfType("*domain.RefreshToken")).Return(nil)
 
 		resp, err := svc.Login(context.Background(), domain.LoginRequest{
@@ -257,9 +274,9 @@ func TestAuthService_Login(t *testing.T) {
 
 	t.Run("fails with invalid credentials", func(t *testing.T) {
 		userRepo := new(MockUserRepo)
-		svc := auth.NewAuthService(userRepo, nil, testConfig, nil)
+		svc := auth.NewAuthService(userRepo, nil, testConfig, nil, nil)
 
-		userRepo.On("FindByEmail", mock.Anything, "inexistente@example.com").Return(nil, nil)
+		userRepo.On("FindGlobalByEmail", mock.Anything, "inexistente@example.com").Return(nil, nil)
 
 		resp, err := svc.Login(context.Background(), domain.LoginRequest{
 			Email:    "inexistente@example.com",
@@ -272,13 +289,13 @@ func TestAuthService_Login(t *testing.T) {
 
 	t.Run("fails with an inactive user", func(t *testing.T) {
 		userRepo := new(MockUserRepo)
-		svc := auth.NewAuthService(userRepo, nil, testConfig, nil)
+		svc := auth.NewAuthService(userRepo, nil, testConfig, nil, nil)
 
 		email, _ := pkgDomain.NewEmail("inativo@example.com")
 		pwd, _ := pkgDomain.NewPassword("pass12345!")
 		user := &usersDomain.User{Email: email, Password: pwd, IsActive: false}
 
-		userRepo.On("FindByEmail", mock.Anything, email.String()).Return(user, nil)
+		userRepo.On("FindGlobalByEmail", mock.Anything, email.String()).Return(user, nil)
 
 		resp, err := svc.Login(context.Background(), domain.LoginRequest{
 			Email:    email.String(),
@@ -291,13 +308,13 @@ func TestAuthService_Login(t *testing.T) {
 
 	t.Run("fails with an incorrect password", func(t *testing.T) {
 		userRepo := new(MockUserRepo)
-		svc := auth.NewAuthService(userRepo, nil, testConfig, nil)
+		svc := auth.NewAuthService(userRepo, nil, testConfig, nil, nil)
 
 		email, _ := pkgDomain.NewEmail("user@example.com")
 		pwd, _ := pkgDomain.NewPassword("correta123!")
 		user := &usersDomain.User{Email: email, Password: pwd, IsActive: true}
 
-		userRepo.On("FindByEmail", mock.Anything, email.String()).Return(user, nil)
+		userRepo.On("FindGlobalByEmail", mock.Anything, email.String()).Return(user, nil)
 
 		resp, err := svc.Login(context.Background(), domain.LoginRequest{
 			Email:    email.String(),
@@ -311,13 +328,19 @@ func TestAuthService_Login(t *testing.T) {
 	t.Run("fails when refresh token cannot be persisted", func(t *testing.T) {
 		userRepo := new(MockUserRepo)
 		tokenRepo := new(MockTokenRepo)
-		svc := auth.NewAuthService(userRepo, tokenRepo, testConfig, nil)
+		svc := auth.NewAuthService(userRepo, tokenRepo, testConfig, nil, nil)
 		email, _ := pkgDomain.NewEmail("persist@example.com")
 		pwd, _ := pkgDomain.NewPassword("correctPassword123!")
-		user := &usersDomain.User{BaseModelTenant: baseDomain.BaseModelTenant{BaseModel: baseDomain.BaseModel{ID: uuid.New()}}, Email: email, Password: pwd, IsActive: true}
+		user := &usersDomain.User{
+			BaseModelTenant: baseDomain.BaseModelTenant{
+				BaseModel: baseDomain.BaseModel{ID: uuid.New()},
+				TenantID:  token.DefaultTenantID,
+			},
+			Email: email, Password: pwd, IsActive: true,
+		}
 		persistErr := errors.New("refresh token persistence failed")
 
-		userRepo.On("FindByEmail", mock.Anything, email.String()).Return(user, nil)
+		userRepo.On("FindGlobalByEmail", mock.Anything, email.String()).Return(user, nil)
 		tokenRepo.On("Create", mock.Anything, mock.AnythingOfType("*domain.RefreshToken")).Return(persistErr)
 
 		resp, err := svc.Login(context.Background(), domain.LoginRequest{
@@ -331,7 +354,7 @@ func TestAuthService_Login(t *testing.T) {
 
 func TestAuthService_Logout(t *testing.T) {
 	tokenRepo := new(MockTokenRepo)
-	svc := auth.NewAuthService(nil, tokenRepo, testConfig, nil)
+	svc := auth.NewAuthService(nil, tokenRepo, testConfig, nil, nil)
 	userID := uuid.New()
 
 	tokenRepo.On("DeleteByUserID", mock.Anything, userID).Return(nil)
@@ -344,7 +367,7 @@ func TestAuthService_Logout(t *testing.T) {
 func TestAuthService_RefreshSession(t *testing.T) {
 	t.Run("fails when token does not exist", func(t *testing.T) {
 		tokenRepo := new(MockTokenRepo)
-		svc := auth.NewAuthService(nil, tokenRepo, testConfig, nil)
+		svc := auth.NewAuthService(nil, tokenRepo, testConfig, nil, nil)
 		tokenRepo.On("FindByToken", mock.Anything, "missing-token").Return(nil, nil)
 
 		resp, err := svc.RefreshSession(context.Background(), "missing-token")
@@ -362,14 +385,21 @@ func TestAuthService_RefreshSession(t *testing.T) {
 		userID := uuid.New()
 		rawToken := "valid-refresh-token"
 		existingToken := &domain.RefreshToken{
-			UserID:    userID,
-			Token:     rawToken,
-			ExpiresAt: time.Now().Add(2 * time.Hour),
+			BaseModelTenant: baseDomain.BaseModelTenant{TenantID: token.DefaultTenantID},
+			UserID:          userID,
+			Token:           rawToken,
+			ExpiresAt:       time.Now().Add(2 * time.Hour),
 		}
 
 		email, _ := pkgDomain.NewEmail("user@example.com")
 		pwd, _ := pkgDomain.NewPassword("password123!")
-		user := &usersDomain.User{BaseModelTenant: baseDomain.BaseModelTenant{BaseModel: baseDomain.BaseModel{ID: userID}}, Email: email, Password: pwd, IsActive: true}
+		user := &usersDomain.User{
+			BaseModelTenant: baseDomain.BaseModelTenant{
+				BaseModel: baseDomain.BaseModel{ID: userID},
+				TenantID:  token.DefaultTenantID,
+			},
+			Email: email, Password: pwd, IsActive: true,
+		}
 
 		tokenRepo.On("FindByToken", mock.Anything, rawToken).Return(existingToken, nil)
 		userRepo.On("FindByID", mock.Anything, userID).Return(user, nil)
@@ -384,11 +414,12 @@ func TestAuthService_RefreshSession(t *testing.T) {
 
 	t.Run("fails with an expired token", func(t *testing.T) {
 		tokenRepo := new(MockTokenRepo)
-		svc := auth.NewAuthService(nil, tokenRepo, testConfig, nil)
+		svc := auth.NewAuthService(nil, tokenRepo, testConfig, nil, nil)
 
 		rawToken := "expired-token"
 		tokenRepo.On("FindByToken", mock.Anything, rawToken).Return(&domain.RefreshToken{
-			ExpiresAt: time.Now().Add(-1 * time.Hour),
+			BaseModelTenant: baseDomain.BaseModelTenant{TenantID: token.DefaultTenantID},
+			ExpiresAt:       time.Now().Add(-1 * time.Hour),
 		}, nil)
 		tokenRepo.On("Delete", mock.Anything, rawToken).Return(nil)
 
@@ -401,10 +432,13 @@ func TestAuthService_RefreshSession(t *testing.T) {
 	t.Run("fails when user is inactive", func(t *testing.T) {
 		userRepo := new(MockUserRepo)
 		tokenRepo := new(MockTokenRepo)
-		svc := auth.NewAuthService(userRepo, tokenRepo, testConfig, nil)
+		svc := auth.NewAuthService(userRepo, tokenRepo, testConfig, nil, nil)
 		userID := uuid.New()
 		rawToken := "inactive-user-token"
-		rt := &domain.RefreshToken{UserID: userID, Token: rawToken, ExpiresAt: time.Now().Add(time.Hour)}
+		rt := &domain.RefreshToken{
+			BaseModelTenant: baseDomain.BaseModelTenant{TenantID: token.DefaultTenantID},
+			UserID:          userID, Token: rawToken, ExpiresAt: time.Now().Add(time.Hour),
+		}
 		email, _ := pkgDomain.NewEmail("inactive@example.com")
 		user := &usersDomain.User{BaseModelTenant: baseDomain.BaseModelTenant{BaseModel: baseDomain.BaseModel{ID: userID}}, Email: email, IsActive: false}
 
@@ -424,7 +458,10 @@ func TestAuthService_RefreshSession(t *testing.T) {
 		svc := auth.NewAuthService(userRepo, tokenRepo, testConfig, nil, tm)
 		userID := uuid.New()
 		rawToken := "rotation-error-token"
-		rt := &domain.RefreshToken{UserID: userID, Token: rawToken, ExpiresAt: time.Now().Add(time.Hour)}
+		rt := &domain.RefreshToken{
+			BaseModelTenant: baseDomain.BaseModelTenant{TenantID: token.DefaultTenantID},
+			UserID:          userID, Token: rawToken, ExpiresAt: time.Now().Add(time.Hour),
+		}
 		email, _ := pkgDomain.NewEmail("rotation@example.com")
 		pwd, _ := pkgDomain.NewPassword("password123!")
 		user := &usersDomain.User{BaseModelTenant: baseDomain.BaseModelTenant{BaseModel: baseDomain.BaseModel{ID: userID}}, Email: email, Password: pwd, IsActive: true}
@@ -443,10 +480,13 @@ func TestAuthService_RefreshSession(t *testing.T) {
 	t.Run("fails when the user's persisted email is invalid", func(t *testing.T) {
 		userRepo := new(MockUserRepo)
 		tokenRepo := new(MockTokenRepo)
-		svc := auth.NewAuthService(userRepo, tokenRepo, testConfig, nil)
+		svc := auth.NewAuthService(userRepo, tokenRepo, testConfig, nil, nil)
 		userID := uuid.New()
 		rawToken := "invalid-email-token"
-		rt := &domain.RefreshToken{UserID: userID, Token: rawToken, ExpiresAt: time.Now().Add(time.Hour)}
+		rt := &domain.RefreshToken{
+			BaseModelTenant: baseDomain.BaseModelTenant{TenantID: token.DefaultTenantID},
+			UserID:          userID, Token: rawToken, ExpiresAt: time.Now().Add(time.Hour),
+		}
 		user := &usersDomain.User{BaseModelTenant: baseDomain.BaseModelTenant{BaseModel: baseDomain.BaseModel{ID: userID}}, IsActive: true}
 
 		tokenRepo.On("FindByToken", mock.Anything, rawToken).Return(rt, nil)
@@ -464,12 +504,18 @@ func TestAuthService_ForgotPassword(t *testing.T) {
 		userRepo := new(MockUserRepo)
 		tokenRepo := new(MockTokenRepo)
 		mailer := new(MockMailer)
-		svc := auth.NewAuthService(userRepo, tokenRepo, testConfig, mailer)
+		svc := auth.NewAuthService(userRepo, tokenRepo, testConfig, mailer, nil)
 		email, _ := pkgDomain.NewEmail("create-error@example.com")
-		user := &usersDomain.User{BaseModelTenant: baseDomain.BaseModelTenant{BaseModel: baseDomain.BaseModel{ID: uuid.New()}}, Email: email}
+		user := &usersDomain.User{
+			BaseModelTenant: baseDomain.BaseModelTenant{
+				BaseModel: baseDomain.BaseModel{ID: uuid.New()},
+				TenantID:  token.DefaultTenantID,
+			},
+			Email: email,
+		}
 		createErr := errors.New("cannot create reset token")
 
-		userRepo.On("FindByEmail", mock.Anything, email.String()).Return(user, nil)
+		userRepo.On("FindGlobalByEmail", mock.Anything, email.String()).Return(user, nil)
 		tokenRepo.On("Create", mock.Anything, mock.AnythingOfType("*domain.RefreshToken")).Return(createErr)
 
 		err := svc.ForgotPassword(context.Background(), email.String())
@@ -481,13 +527,19 @@ func TestAuthService_ForgotPassword(t *testing.T) {
 		userRepo := new(MockUserRepo)
 		tokenRepo := new(MockTokenRepo)
 		mailer := new(MockMailer)
-		svc := auth.NewAuthService(userRepo, tokenRepo, testConfig, mailer)
+		svc := auth.NewAuthService(userRepo, tokenRepo, testConfig, mailer, nil)
 
 		emailStr := "user@example.com"
 		email, _ := pkgDomain.NewEmail(emailStr)
-		user := &usersDomain.User{BaseModelTenant: baseDomain.BaseModelTenant{BaseModel: baseDomain.BaseModel{ID: uuid.New()}}, Email: email}
+		user := &usersDomain.User{
+			BaseModelTenant: baseDomain.BaseModelTenant{
+				BaseModel: baseDomain.BaseModel{ID: uuid.New()},
+				TenantID:  token.DefaultTenantID,
+			},
+			Email: email,
+		}
 
-		userRepo.On("FindByEmail", mock.Anything, emailStr).Return(user, nil)
+		userRepo.On("FindGlobalByEmail", mock.Anything, emailStr).Return(user, nil)
 		tokenRepo.On("Create", mock.Anything, mock.AnythingOfType("*domain.RefreshToken")).Return(nil)
 		mailer.On("SendPasswordReset", mock.Anything, emailStr, mock.AnythingOfType("string")).Return(nil)
 
@@ -498,9 +550,9 @@ func TestAuthService_ForgotPassword(t *testing.T) {
 
 	t.Run("does not return an error when email is not found", func(t *testing.T) {
 		userRepo := new(MockUserRepo)
-		svc := auth.NewAuthService(userRepo, nil, testConfig, nil)
+		svc := auth.NewAuthService(userRepo, nil, testConfig, nil, nil)
 
-		userRepo.On("FindByEmail", mock.Anything, "naoexiste@example.com").Return(nil, errors.New("not found"))
+		userRepo.On("FindGlobalByEmail", mock.Anything, "naoexiste@example.com").Return(nil, errors.New("not found"))
 
 		err := svc.ForgotPassword(context.Background(), "naoexiste@example.com")
 		assert.NoError(t, err)
@@ -510,11 +562,17 @@ func TestAuthService_ForgotPassword(t *testing.T) {
 		userRepo := new(MockUserRepo)
 		tokenRepo := new(MockTokenRepo)
 		mailer := new(MockMailer)
-		svc := auth.NewAuthService(userRepo, tokenRepo, testConfig, mailer)
+		svc := auth.NewAuthService(userRepo, tokenRepo, testConfig, mailer, nil)
 		email, _ := pkgDomain.NewEmail("mailer-error@example.com")
-		user := &usersDomain.User{BaseModelTenant: baseDomain.BaseModelTenant{BaseModel: baseDomain.BaseModel{ID: uuid.New()}}, Email: email}
+		user := &usersDomain.User{
+			BaseModelTenant: baseDomain.BaseModelTenant{
+				BaseModel: baseDomain.BaseModel{ID: uuid.New()},
+				TenantID:  token.DefaultTenantID,
+			},
+			Email: email,
+		}
 
-		userRepo.On("FindByEmail", mock.Anything, email.String()).Return(user, nil)
+		userRepo.On("FindGlobalByEmail", mock.Anything, email.String()).Return(user, nil)
 		tokenRepo.On("Create", mock.Anything, mock.AnythingOfType("*domain.RefreshToken")).Return(nil)
 		mailer.On("SendPasswordReset", mock.Anything, email.String(), mock.AnythingOfType("string")).Return(errors.New("mailer unavailable"))
 
@@ -534,17 +592,25 @@ func TestAuthService_ResetPassword(t *testing.T) {
 		userID := uuid.New()
 		rawToken := "reset-token"
 		resetToken := &domain.RefreshToken{
-			UserID:    userID,
-			Token:     rawToken,
-			ExpiresAt: time.Now().UTC().Add(10 * time.Minute),
+			BaseModelTenant: baseDomain.BaseModelTenant{TenantID: token.DefaultTenantID},
+			UserID:          userID,
+			Token:           rawToken,
+			ExpiresAt:       time.Now().UTC().Add(10 * time.Minute),
 		}
 
 		email, _ := pkgDomain.NewEmail("user@example.com")
-		user := &usersDomain.User{BaseModelTenant: baseDomain.BaseModelTenant{BaseModel: baseDomain.BaseModel{ID: userID}}, Email: email}
+		user := &usersDomain.User{
+			BaseModelTenant: baseDomain.BaseModelTenant{
+				BaseModel: baseDomain.BaseModel{ID: userID},
+				TenantID:  token.DefaultTenantID,
+			},
+			Email: email,
+		}
 
 		tokenRepo.On("FindByToken", mock.Anything, rawToken).Return(resetToken, nil)
 		userRepo.On("FindByID", mock.Anything, userID).Return(user, nil)
 		userRepo.On("Update", mock.Anything, mock.AnythingOfType("*domain.User")).Return(nil)
+		tokenRepo.On("Delete", mock.Anything, rawToken).Return(nil)
 		tokenRepo.On("DeleteByUserID", mock.Anything, userID).Return(nil)
 
 		err := svc.ResetPassword(context.Background(), rawToken, "NovaSenha123!")
@@ -553,7 +619,7 @@ func TestAuthService_ResetPassword(t *testing.T) {
 
 	t.Run("fails with an invalid token", func(t *testing.T) {
 		tokenRepo := new(MockTokenRepo)
-		svc := auth.NewAuthService(nil, tokenRepo, testConfig, nil)
+		svc := auth.NewAuthService(nil, tokenRepo, testConfig, nil, nil)
 
 		tokenRepo.On("FindByToken", mock.Anything, "invalido").Return(nil, errors.New("not found"))
 
@@ -563,22 +629,26 @@ func TestAuthService_ResetPassword(t *testing.T) {
 
 	t.Run("fails with an expired token", func(t *testing.T) {
 		tokenRepo := new(MockTokenRepo)
-		svc := auth.NewAuthService(nil, tokenRepo, testConfig, nil)
+		svc := auth.NewAuthService(nil, tokenRepo, testConfig, nil, nil)
 
 		tokenRepo.On("FindByToken", mock.Anything, "expirado").Return(&domain.RefreshToken{
-			ExpiresAt: time.Now().UTC().Add(-5 * time.Minute),
+			BaseModelTenant: baseDomain.BaseModelTenant{TenantID: token.DefaultTenantID},
+			ExpiresAt:       time.Now().UTC().Add(-5 * time.Minute),
 		}, nil)
+		tokenRepo.On("Delete", mock.Anything, "expirado").Return(nil).Once()
 
 		err := svc.ResetPassword(context.Background(), "expirado", "NovaSenha123!")
+
 		assert.ErrorIs(t, err, auth.ErrResetTokenExpired)
 	})
 
 	t.Run("fails with an invalid new password", func(t *testing.T) {
 		tokenRepo := new(MockTokenRepo)
-		svc := auth.NewAuthService(nil, tokenRepo, testConfig, nil)
+		svc := auth.NewAuthService(nil, tokenRepo, testConfig, nil, nil)
 		rawToken := "invalid-password-token"
 		tokenRepo.On("FindByToken", mock.Anything, rawToken).Return(&domain.RefreshToken{
-			UserID: uuid.New(), ExpiresAt: time.Now().UTC().Add(time.Minute),
+			BaseModelTenant: baseDomain.BaseModelTenant{TenantID: token.DefaultTenantID},
+			UserID:          uuid.New(), ExpiresAt: time.Now().UTC().Add(time.Minute),
 		}, nil)
 
 		err := svc.ResetPassword(context.Background(), rawToken, "curta")
@@ -594,11 +664,14 @@ func TestAuthService_ResetPassword(t *testing.T) {
 		userID := uuid.New()
 		rawToken := "update-error-token"
 		email, _ := pkgDomain.NewEmail("update-error@example.com")
-		user := &usersDomain.User{BaseModelTenant: baseDomain.BaseModelTenant{BaseModel: baseDomain.BaseModel{ID: userID}}, Email: email}
+		user := &usersDomain.User{BaseModelTenant: baseDomain.BaseModelTenant{
+			BaseModel: baseDomain.BaseModel{ID: userID}, TenantID: token.DefaultTenantID,
+		}, Email: email}
 		updateErr := errors.New("cannot update password")
 
 		tokenRepo.On("FindByToken", mock.Anything, rawToken).Return(&domain.RefreshToken{
-			UserID: userID, ExpiresAt: time.Now().UTC().Add(time.Minute),
+			BaseModelTenant: baseDomain.BaseModelTenant{TenantID: token.DefaultTenantID},
+			UserID:          userID, ExpiresAt: time.Now().UTC().Add(time.Minute),
 		}, nil)
 		userRepo.On("FindByID", mock.Anything, userID).Return(user, nil)
 		userRepo.On("Update", mock.Anything, mock.AnythingOfType("*domain.User")).Return(updateErr)
@@ -616,15 +689,19 @@ func TestAuthService_ResetPassword(t *testing.T) {
 		userID := uuid.New()
 		rawToken := "revoke-error-token"
 		email, _ := pkgDomain.NewEmail("revoke-error@example.com")
-		user := &usersDomain.User{BaseModelTenant: baseDomain.BaseModelTenant{BaseModel: baseDomain.BaseModel{ID: userID}}, Email: email}
+		user := &usersDomain.User{BaseModelTenant: baseDomain.BaseModelTenant{
+			BaseModel: baseDomain.BaseModel{ID: userID}, TenantID: token.DefaultTenantID,
+		}, Email: email}
 		revokeErr := errors.New("cannot revoke sessions")
 
 		tokenRepo.On("FindByToken", mock.Anything, rawToken).Return(&domain.RefreshToken{
-			UserID: userID, ExpiresAt: time.Now().UTC().Add(time.Minute),
+			BaseModelTenant: baseDomain.BaseModelTenant{TenantID: token.DefaultTenantID},
+			UserID:          userID, ExpiresAt: time.Now().UTC().Add(time.Minute),
 		}, nil)
 		userRepo.On("FindByID", mock.Anything, userID).Return(user, nil)
 		userRepo.On("Update", mock.Anything, mock.AnythingOfType("*domain.User")).Return(nil)
-		tokenRepo.On("DeleteByUserID", mock.Anything, userID).Return(revokeErr)
+		tokenRepo.On("Delete", mock.Anything, rawToken).Return(nil).Once()
+		tokenRepo.On("DeleteByUserID", mock.Anything, userID).Return(revokeErr).Once()
 
 		err := svc.ResetPassword(context.Background(), rawToken, "NovaSenha123!")
 
@@ -635,7 +712,7 @@ func TestAuthService_ResetPassword(t *testing.T) {
 func TestAuthService_ChangePassword(t *testing.T) {
 	t.Run("fails when user is not found", func(t *testing.T) {
 		userRepo := new(MockUserRepo)
-		svc := auth.NewAuthService(userRepo, nil, testConfig, nil)
+		svc := auth.NewAuthService(userRepo, nil, testConfig, nil, nil)
 		userID := uuid.New()
 		userRepo.On("FindByID", mock.Anything, userID).Return(nil, errors.New("user not found"))
 
@@ -647,7 +724,7 @@ func TestAuthService_ChangePassword(t *testing.T) {
 	t.Run("changes password successfully for an authenticated user", func(t *testing.T) {
 		userRepo := new(MockUserRepo)
 		tokenRepo := new(MockTokenRepo)
-		svc := auth.NewAuthService(userRepo, tokenRepo, testConfig, nil)
+		svc := auth.NewAuthService(userRepo, tokenRepo, testConfig, nil, nil)
 
 		userID := uuid.New()
 		pwd, _ := pkgDomain.NewPassword("senhaAtual123!")
@@ -667,7 +744,7 @@ func TestAuthService_ChangePassword(t *testing.T) {
 
 	t.Run("fails when current password is incorrect", func(t *testing.T) {
 		userRepo := new(MockUserRepo)
-		svc := auth.NewAuthService(userRepo, nil, testConfig, nil)
+		svc := auth.NewAuthService(userRepo, nil, testConfig, nil, nil)
 
 		userID := uuid.New()
 		pwd, _ := pkgDomain.NewPassword("senhaAtual123!")
@@ -685,7 +762,7 @@ func TestAuthService_ChangePassword(t *testing.T) {
 
 	t.Run("fails when new password is invalid", func(t *testing.T) {
 		userRepo := new(MockUserRepo)
-		svc := auth.NewAuthService(userRepo, nil, testConfig, nil)
+		svc := auth.NewAuthService(userRepo, nil, testConfig, nil, nil)
 		userID := uuid.New()
 		pwd, _ := pkgDomain.NewPassword("senhaAtual123!")
 		user := &usersDomain.User{BaseModelTenant: baseDomain.BaseModelTenant{BaseModel: baseDomain.BaseModel{ID: userID}}, Password: pwd}
@@ -700,7 +777,7 @@ func TestAuthService_ChangePassword(t *testing.T) {
 
 	t.Run("fails when new password cannot be persisted", func(t *testing.T) {
 		userRepo := new(MockUserRepo)
-		svc := auth.NewAuthService(userRepo, nil, testConfig, nil)
+		svc := auth.NewAuthService(userRepo, nil, testConfig, nil, nil)
 		userID := uuid.New()
 		pwd, _ := pkgDomain.NewPassword("senhaAtual123!")
 		user := &usersDomain.User{BaseModelTenant: baseDomain.BaseModelTenant{BaseModel: baseDomain.BaseModel{ID: userID}}, Password: pwd}
@@ -720,13 +797,14 @@ func TestAuthService_EdgeCases(t *testing.T) {
 	t.Run("RefreshSession fails when user is not found or inactive", func(t *testing.T) {
 		tokenRepo := new(MockTokenRepo)
 		userRepo := new(MockUserRepo)
-		svc := auth.NewAuthService(userRepo, tokenRepo, testConfig, nil)
+		svc := auth.NewAuthService(userRepo, tokenRepo, testConfig, nil, nil)
 
 		userID := uuid.New()
 		rt := &domain.RefreshToken{
-			UserID:    userID,
-			Token:     "token-abc",
-			ExpiresAt: time.Now().Add(1 * time.Hour),
+			BaseModelTenant: baseDomain.BaseModelTenant{TenantID: token.DefaultTenantID},
+			UserID:          userID,
+			Token:           "token-abc",
+			ExpiresAt:       time.Now().Add(1 * time.Hour),
 		}
 
 		tokenRepo.On("FindByToken", mock.Anything, "token-abc").Return(rt, nil)
@@ -740,13 +818,14 @@ func TestAuthService_EdgeCases(t *testing.T) {
 	t.Run("ResetPassword fails when user associated with token is not found", func(t *testing.T) {
 		tokenRepo := new(MockTokenRepo)
 		userRepo := new(MockUserRepo)
-		svc := auth.NewAuthService(userRepo, tokenRepo, testConfig, nil)
+		svc := auth.NewAuthService(userRepo, tokenRepo, testConfig, nil, nil)
 
 		userID := uuid.New()
 		rt := &domain.RefreshToken{
-			UserID:    userID,
-			Token:     "token-xyz",
-			ExpiresAt: time.Now().Add(15 * time.Minute),
+			BaseModelTenant: baseDomain.BaseModelTenant{TenantID: token.DefaultTenantID},
+			UserID:          userID,
+			Token:           "token-xyz",
+			ExpiresAt:       time.Now().Add(15 * time.Minute),
 		}
 
 		tokenRepo.On("FindByToken", mock.Anything, "token-xyz").Return(rt, nil)

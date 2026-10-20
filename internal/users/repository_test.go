@@ -89,6 +89,49 @@ func TestUserRepository_CRUD(t *testing.T) {
 	})
 }
 
+func TestUserRepository_FindGlobalByEmailIsExplicitlyUnscoped(t *testing.T) {
+	db := setupUserTestDB(t)
+	repo := NewUserRepository(db)
+
+	firstTenantID := uuid.New()
+	secondTenantID := uuid.New()
+	firstContext := context.WithValue(context.Background(), token.ClaimsContextKey, &token.CustomClaims{
+		TenantID: firstTenantID,
+	})
+	secondContext := context.WithValue(context.Background(), token.ClaimsContextKey, &token.CustomClaims{
+		TenantID: secondTenantID,
+	})
+
+	firstRole := &rolesDomain.RoleEntity{
+		BaseModelTenant: baseDomain.BaseModelTenant{
+			BaseModel: baseDomain.BaseModel{ID: uuid.New()},
+			TenantID:  firstTenantID,
+		},
+		Name: "USER_FIRST_TENANT",
+	}
+	secondRole := &rolesDomain.RoleEntity{
+		BaseModelTenant: baseDomain.BaseModelTenant{
+			BaseModel: baseDomain.BaseModel{ID: uuid.New()},
+			TenantID:  secondTenantID,
+		},
+		Name: "USER_SECOND_TENANT",
+	}
+	require.NoError(t, db.WithContext(firstContext).Create(firstRole).Error)
+	require.NoError(t, db.WithContext(secondContext).Create(secondRole).Error)
+
+	user := createRepositoryTestUser(t, secondRole.ID, "Second Tenant User", "global@example.com")
+	require.NoError(t, repo.Create(secondContext, user))
+
+	scoped, err := repo.FindByEmail(firstContext, user.Email.String())
+	require.NoError(t, err)
+	require.Nil(t, scoped)
+
+	global, err := repo.FindGlobalByEmail(firstContext, user.Email.String())
+	require.NoError(t, err)
+	require.NotNil(t, global)
+	require.Equal(t, secondTenantID, global.TenantID)
+}
+
 func TestUserRepository_GetDefaultRoleID(t *testing.T) {
 	db := setupUserTestDB(t)
 	roleID := uuid.New()

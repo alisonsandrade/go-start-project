@@ -59,7 +59,7 @@ HTTP Request → Middleware (RateLimit, JWT, Audit) → Handler → Service → 
 * **Value Objects com Validação Rica (`pkg/domain`)**: `Email` e `Password` encapsulam validação, normalização e hashing antes de tocar a camada de dados.
 * **Auditoria Assíncrona (`internal/audit`)**: Middleware que intercepta ações mutativas (`POST`, `PUT`, `DELETE`), extrai o autor via Claims/Bearer Token e grava registros em background sem onerar a latência HTTP.
 * **Prevenção de Account Enumeration**: Rotas públicas de recuperação de senha e cadastro respondem de forma indistinguível para e-mails inexistentes.
-* **Multi-tenancy**: Cada usuário pertence a um único tenant. Usuários, roles, refresh tokens e auditoria carregam `tenant_id`; o escopo é aplicado nas queries pelo contexto do JWT, e o `TenantID` também é registrado nos logs de auditoria.
+* **Multi-tenancy**: Cada usuário pertence a um único tenant. Usuários, roles, refresh tokens e auditoria carregam `tenant_id`; o escopo é aplicado nas queries pelo tenant do contexto autenticado e falha fechado quando ele não está disponível. O acesso entre tenants exige uma rota protegida por `RequireSuperAdmin`; a flag de superadmin no JWT, sozinha, não remove o escopo. Login, refresh e recuperação de senha localizam usuário/token por credenciais globalmente únicas e usam o `tenant_id` persistido para as operações seguintes.
 * **Usuários pendentes**: O cadastro pode ser persistido antes da confirmação do e-mail. O campo `email_verified` representa esse estado sem criar um segundo tipo de usuário.
 
 ---
@@ -372,7 +372,7 @@ O cadastro e as operações administrativas exigem a permissão `tenant:manage`,
 2. **Hashes Unidirecionais para Tokens de Recuperação**: O token temporário enviado ao e-mail do usuário não fica gravado no banco de dados. Armazena-se apenas o hash `SHA-256` da string, neutralizando o uso dos tokens em eventuais vazamentos de dumps de banco.
 3. **Invalidação de Sessão em Cascata**: Ao executar um reset de senha, todos os *Refresh Tokens* emitidos para o `user_id` são expurgados do banco, deslogando instantaneamente qualquer invasor que esteja usando uma sessão anterior.
 4. **Resiliência do Pipeline de Mensageria**: Caso o servidor precise ser reiniciado ou atualizado, o `sync.WaitGroup` garante que requisições de e-mail em curso sejam processadas até o fim antes da destruição dos canais de memória.
-5. **Isolamento por Tenant**: O `tenant_id` é extraído das claims JWT e aplicado nas operações de persistência. O middleware de autenticação pública aceita `X-Tenant-ID` para os fluxos de entrada, enquanto tokens emitidos carregam o tenant efetivo do usuário.
+5. **Isolamento por Tenant**: O `tenant_id` é aplicado às operações de persistência autenticadas. `X-Tenant-ID` é usado somente no cadastro público; login e recuperação localizam a conta pelo e-mail globalmente único, e refresh/reset resolvem o tenant pelo token persistido.
 
 ---
 

@@ -12,10 +12,11 @@ import (
 )
 
 type CustomClaims struct {
-	UserID   uuid.UUID `json:"user_id"`
-	Email    string    `json:"email"`
-	RoleID   uuid.UUID `json:"role_id"`
-	TenantID uuid.UUID `json:"tenant_id"`
+	UserID       uuid.UUID `json:"user_id"`
+	Email        string    `json:"email"`
+	RoleID       uuid.UUID `json:"role_id"`
+	TenantID     uuid.UUID `json:"tenant_id"`
+	IsSuperAdmin bool      `json:"is_super_admin"`
 	jwt.RegisteredClaims
 }
 
@@ -31,6 +32,7 @@ func GenerateToken(
 	roleID uuid.UUID,
 	secretKey string,
 	expHours int,
+	isSuperAdmin bool,
 	tenantIDs ...uuid.UUID,
 ) (string, error) {
 	var tenantID uuid.UUID
@@ -39,10 +41,11 @@ func GenerateToken(
 	}
 
 	claims := CustomClaims{
-		UserID:   userID,
-		Email:    email,
-		RoleID:   roleID,
-		TenantID: tenantID,
+		UserID:       userID,
+		Email:        email,
+		RoleID:       roleID,
+		TenantID:     tenantID,
+		IsSuperAdmin: isSuperAdmin,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour * time.Duration(expHours))),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),

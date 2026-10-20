@@ -10,7 +10,6 @@ import (
 	"github.com/alisonsandrade/go-start-project/internal/config"
 	"github.com/alisonsandrade/go-start-project/internal/platform"
 	"github.com/alisonsandrade/go-start-project/internal/roles"
-	rolesDomain "github.com/alisonsandrade/go-start-project/internal/roles/domain"
 	"github.com/alisonsandrade/go-start-project/internal/tenants/domain"
 	"github.com/alisonsandrade/go-start-project/pkg/pagination"
 	"github.com/alisonsandrade/go-start-project/pkg/token"
@@ -243,13 +242,14 @@ func (h *Handler) Routes(cfg *config.Config, roleRepo roles.RoleRepository) chi.
 	r.Group(func(protected chi.Router) {
 		protected.Use(auth.AuthMiddleware(cfg))
 		protected.Get("/me", h.GetCurrent)
-		protected.Group(func(admin chi.Router) {
-			admin.Use(roles.RequirePermission(roleRepo, rolesDomain.PermissionManageTenant))
-			admin.Post("/", h.Create)
-			admin.Get("/", h.List)
-			admin.Get("/{id}", h.GetByID)
-			admin.Put("/{id}", h.Update)
-			admin.Delete("/{id}", h.Delete)
+		protected.Group(func(superAdmin chi.Router) {
+			superAdmin.Use(auth.RequireSuperAdmin())
+
+			superAdmin.Post("/", h.Create)
+			superAdmin.Get("/", h.List)
+			superAdmin.Get("/{id}", h.GetByID)
+			superAdmin.Put("/{id}", h.Update)
+			superAdmin.Delete("/{id}", h.Delete)
 		})
 	})
 	return r

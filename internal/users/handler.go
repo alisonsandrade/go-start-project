@@ -88,7 +88,7 @@ func (h *UserHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
 
 // CreateUser create a new user as common user or admin.
 // @Summary      Criar um novo perfil do usuário
-// @Description  Cria um novo usuário para acesso ao sistema.
+// @Description  Cria um novo usuário para acesso ao sistema. Essa funcionalidade só é possível para usuários com perfil de 'ADMIN'
 // @Tags         Users
 // @Security     BearerAuth
 // @Accept       json
@@ -372,7 +372,7 @@ func (h *UserHandler) ChangeUserTenant(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.validate.Struct(dto); err != nil {
+	if err := dto.Validate(); err != nil {
 		platform.ValidationErrorJSON(w, err)
 		return
 	}
@@ -381,7 +381,7 @@ func (h *UserHandler) ChangeUserTenant(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case errors.Is(err, ErrUserNotFound), errors.Is(err, gorm.ErrRecordNotFound):
 			platform.ErrorWithCodeJSON(w, http.StatusNotFound, platform.CodeNotFound, "usuário, tenant ou role não encontrado")
-		case strings.Contains(err.Error(), "obrigatórios"), strings.Contains(err.Error(), "já pertence"):
+		case strings.Contains(err.Error(), "já pertence"):
 			platform.ErrorWithCodeJSON(w, http.StatusBadRequest, platform.CodeBadRequest, err.Error())
 		default:
 			platform.ErrorWithCodeJSON(w, http.StatusInternalServerError, platform.CodeInternalError, "falha ao alterar tenant do usuário")
@@ -418,12 +418,9 @@ func (h *UserHandler) Routes(cfg *config.Config, roleRepo roles.RoleRepository) 
 		admin.Put("/{id}", h.UpdateUserAsAdmin)
 		admin.Delete("/{id}", h.SoftDeleteUserAsAdmin)
 		admin.Get("/", h.ListUsers)
-		admin.Group(func(editor chi.Router) {
-			editor.Use(roles.RequirePermission(
-				roleRepo,
-				rolesDomain.PermissionUpdateUser,
-			))
-			editor.Patch("/{id}/tenant", h.ChangeUserTenant)
+		admin.Group(func(superAdmin chi.Router) {
+			superAdmin.Use(auth.RequireSuperAdmin())
+			superAdmin.Patch("/{id}/tenant", h.ChangeUserTenant)
 		})
 	})
 

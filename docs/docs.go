@@ -48,31 +48,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.MessageResponse"
+                            "$ref": "#/definitions/platform.MessageResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "422": {
                         "description": "Unprocessable Entity",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     }
                 }
@@ -105,19 +105,19 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.MessageResponse"
+                            "$ref": "#/definitions/platform.MessageResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "422": {
                         "description": "Unprocessable Entity",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     }
                 }
@@ -157,25 +157,25 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "422": {
                         "description": "Unprocessable Entity",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     }
                 }
@@ -200,19 +200,19 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.MessageResponse"
+                            "$ref": "#/definitions/platform.MessageResponse"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     }
                 }
@@ -252,19 +252,19 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "422": {
                         "description": "Unprocessable Entity",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     }
                 }
@@ -304,25 +304,25 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "409": {
                         "description": "Conflict",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "422": {
                         "description": "Unprocessable Entity",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     }
                 }
@@ -355,19 +355,19 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.MessageResponse"
+                            "$ref": "#/definitions/platform.MessageResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "422": {
                         "description": "Unprocessable Entity",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     }
                 }
@@ -412,19 +412,19 @@ const docTemplate = `{
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     }
                 }
@@ -467,19 +467,19 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "409": {
                         "description": "Conflict",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     }
                 }
@@ -519,19 +519,19 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     }
                 }
@@ -581,25 +581,25 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "409": {
                         "description": "Conflict",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     }
                 }
@@ -631,31 +631,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.MessageResponse"
+                            "$ref": "#/definitions/platform.MessageResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "409": {
                         "description": "Conflict",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     }
                 }
@@ -701,31 +701,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.MessageResponse"
+                            "$ref": "#/definitions/platform.MessageResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "409": {
                         "description": "Conflict",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     }
                 }
@@ -770,13 +770,13 @@ const docTemplate = `{
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     }
                 }
@@ -819,19 +819,19 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "409": {
                         "description": "Conflict",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     }
                 }
@@ -862,19 +862,19 @@ const docTemplate = `{
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     }
                 }
@@ -914,19 +914,19 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     }
                 }
@@ -976,31 +976,31 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "409": {
                         "description": "Conflict",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     }
                 }
@@ -1032,31 +1032,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.MessageResponse"
+                            "$ref": "#/definitions/platform.MessageResponse"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     }
                 }
@@ -1101,19 +1101,19 @@ const docTemplate = `{
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     }
                 }
@@ -1124,7 +1124,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Cria um novo usuário para acesso ao sistema.",
+                "description": "Cria um novo usuário para acesso ao sistema. Essa funcionalidade só é possível para usuários com perfil de 'ADMIN'",
                 "consumes": [
                     "application/json"
                 ],
@@ -1156,25 +1156,25 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "409": {
                         "description": "Conflict",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     }
                 }
@@ -1205,19 +1205,19 @@ const docTemplate = `{
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     }
                 }
@@ -1260,25 +1260,25 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     }
                 }
@@ -1301,25 +1301,25 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.MessageResponse"
+                            "$ref": "#/definitions/platform.MessageResponse"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     }
                 }
@@ -1359,25 +1359,25 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     }
                 }
@@ -1427,25 +1427,25 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     }
                 }
@@ -1477,31 +1477,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.MessageResponse"
+                            "$ref": "#/definitions/platform.MessageResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     }
                 }
@@ -1550,25 +1550,25 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/apiresponse.ErrorResponse"
+                            "$ref": "#/definitions/platform.ErrorResponse"
                         }
                     }
                 }
@@ -1576,34 +1576,6 @@ const docTemplate = `{
         }
     },
     "definitions": {
-        "apiresponse.ErrorResponse": {
-            "type": "object",
-            "properties": {
-                "code": {
-                    "type": "string",
-                    "example": "VALIDATION_FAILED"
-                },
-                "details": {
-                    "type": "object",
-                    "additionalProperties": {
-                        "type": "string"
-                    }
-                },
-                "message": {
-                    "type": "string",
-                    "example": "mensagem de erro"
-                }
-            }
-        },
-        "apiresponse.MessageResponse": {
-            "type": "object",
-            "properties": {
-                "message": {
-                    "type": "string",
-                    "example": "operation completed successfully"
-                }
-            }
-        },
         "domain.AuthResponseDTO": {
             "type": "object",
             "properties": {
@@ -1656,7 +1628,8 @@ const docTemplate = `{
             ],
             "properties": {
                 "description": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 255
                 },
                 "name": {
                     "type": "string",
@@ -1667,12 +1640,20 @@ const docTemplate = `{
         },
         "domain.CreateTenantRequest": {
             "type": "object",
+            "required": [
+                "document",
+                "name"
+            ],
             "properties": {
                 "document": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 30,
+                    "minLength": 3
                 },
                 "name": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 150,
+                    "minLength": 2
                 },
                 "settings": {
                     "type": "object"
@@ -1681,32 +1662,46 @@ const docTemplate = `{
         },
         "domain.CreateUserRequest": {
             "type": "object",
+            "required": [
+                "email",
+                "name",
+                "password",
+                "role_id"
+            ],
             "properties": {
                 "avatar_url": {
                     "type": "string",
+                    "maxLength": 255,
                     "example": "https://github.com/alisonsandrade/avatar.jpg"
                 },
                 "bio": {
                     "type": "string",
+                    "maxLength": 255,
                     "example": "This is my bio"
                 },
                 "email": {
                     "type": "string",
+                    "maxLength": 150,
                     "example": "alison.andrade@email.com"
                 },
                 "job_title": {
                     "type": "string",
+                    "maxLength": 100,
                     "example": "Software Engineer"
                 },
                 "name": {
                     "type": "string",
+                    "maxLength": 100,
+                    "minLength": 3,
                     "example": "Alison Andrade"
                 },
                 "password": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 8
                 },
                 "phone": {
                     "type": "string",
+                    "maxLength": 20,
                     "example": "75988632510"
                 },
                 "role_id": {
@@ -1814,6 +1809,9 @@ const docTemplate = `{
         },
         "domain.ReplacePermissionsRequest": {
             "type": "object",
+            "required": [
+                "permission_ids"
+            ],
             "properties": {
                 "permission_ids": {
                     "type": "array",
@@ -1875,12 +1873,19 @@ const docTemplate = `{
         },
         "domain.Tenant": {
             "type": "object",
+            "required": [
+                "name"
+            ],
             "properties": {
                 "document": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 30,
+                    "minLength": 2
                 },
                 "name": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 150,
+                    "minLength": 5
                 },
                 "settings": {
                     "type": "object"
@@ -1908,7 +1913,8 @@ const docTemplate = `{
             ],
             "properties": {
                 "description": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 255
                 },
                 "name": {
                     "type": "string",
@@ -1921,10 +1927,14 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "document": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 30,
+                    "minLength": 3
                 },
                 "name": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 150,
+                    "minLength": 2
                 },
                 "settings": {
                     "type": "object"
@@ -1936,22 +1946,28 @@ const docTemplate = `{
             "properties": {
                 "avatar_url": {
                     "type": "string",
+                    "maxLength": 255,
                     "example": "https://github.com/alisonsandrade/avatar.jpg"
                 },
                 "bio": {
                     "type": "string",
+                    "maxLength": 255,
                     "example": "Desenvolvedor Backend Go"
                 },
                 "job_title": {
                     "type": "string",
+                    "maxLength": 100,
                     "example": "Tech Lead"
                 },
                 "name": {
                     "type": "string",
+                    "maxLength": 100,
+                    "minLength": 3,
                     "example": "Alison Andrade"
                 },
                 "phone": {
                     "type": "string",
+                    "maxLength": 20,
                     "example": "7599999999"
                 }
             }
@@ -1977,6 +1993,9 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "is_active": {
+                    "type": "boolean"
+                },
+                "is_super_admin": {
                     "type": "boolean"
                 },
                 "job_title": {
@@ -2060,6 +2079,34 @@ const docTemplate = `{
                 },
                 "total_pages": {
                     "type": "integer"
+                }
+            }
+        },
+        "platform.ErrorResponse": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string",
+                    "example": "VALIDATION_FAILED"
+                },
+                "details": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "message": {
+                    "type": "string",
+                    "example": "mensagem de erro"
+                }
+            }
+        },
+        "platform.MessageResponse": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string",
+                    "example": "operação realizada com sucesso"
                 }
             }
         }

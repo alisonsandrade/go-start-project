@@ -11,8 +11,8 @@ import (
 	"gorm.io/gorm"
 )
 
-// SeedDefaultAdmin cria o admin inicial se ele ainda não existir na base
-func (s *userService) SeedDefaultAdmin(ctx context.Context, name, rawEmail, rawPassword string) error {
+// SeedDefaultSuperAdmin cria o admin inicial se ele ainda não existir na base
+func (s *userService) SeedDefaultSuperAdmin(ctx context.Context, name, rawEmail, rawPassword string) error {
 	adminRole, err := s.roleRepo.GetByName(ctx, "ADMIN")
 	if err != nil {
 		return fmt.Errorf("role ADMIN not search? %w", err)
@@ -41,6 +41,7 @@ func (s *userService) SeedDefaultAdmin(ctx context.Context, name, rawEmail, rawP
 		Email:         email,
 		Password:      password,
 		RoleID:        adminRole.ID,
+		IsSuperAdmin:  true,
 		IsActive:      true,
 		EmailVerified: true,
 	}
@@ -49,7 +50,7 @@ func (s *userService) SeedDefaultAdmin(ctx context.Context, name, rawEmail, rawP
 		return fmt.Errorf("falha ao persistir admin padrão: %w", err)
 	}
 
-	log.Printf("✔ Usuário administrador padrão criado com sucesso: %s", email.String())
+	log.Printf("✔ Usuário administrador da plataforma criado com sucesso: %s", email.String())
 
 	return nil
 }

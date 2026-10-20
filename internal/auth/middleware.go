@@ -13,6 +13,7 @@ import (
 
 	"github.com/alisonsandrade/go-start-project/internal/config"
 	"github.com/alisonsandrade/go-start-project/internal/platform"
+	"github.com/alisonsandrade/go-start-project/internal/platform/database"
 	"github.com/alisonsandrade/go-start-project/pkg/token"
 	"github.com/google/uuid"
 )
@@ -69,4 +70,29 @@ func TenantContextMiddleware(next http.Handler) http.Handler {
 		ctx := context.WithValue(r.Context(), UserClaimsKey, claims)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+// RequireSuperAdmin bloqueia a requisição se o usuário não tiver a flag de IsSuperAdmin
+func RequireSuperAdmin() func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			claims, ok := r.Context().Value(token.ClaimsContextKey).(*token.CustomClaims)
+			if !ok || claims == nil {
+				platform.ErrorWithCodeJSON(w, http.StatusUnauthorized, platform.CodeUnauthorized, "Usuário não autenticado")
+				return
+			}
+
+			if !claims.IsSuperAdmin {
+				platform.ErrorWithCodeJSON(w, http.StatusForbidden, platform.CodeForbidden, "Acesso restrito: privilégios de Super Admin necessários")
+				return
+			}
+
+			ctx, err := database.WithAllTenants(r.Context())
+			if err != nil {
+				platform.ErrorWithCodeJSON(w, http.StatusForbidden, platform.CodeForbidden, err.Error())
+				return
+			}
+			next.ServeHTTP(w, r.WithContext(ctx))
+		})
+	}
 }

@@ -40,6 +40,14 @@ func (m *mockUserRepository) FindByEmail(ctx context.Context, email string) (*do
 	return nil, args.Error(1)
 }
 
+func (m *mockUserRepository) FindGlobalByEmail(ctx context.Context, email string) (*domain.User, error) {
+	args := m.Called(ctx, email)
+	if user := args.Get(0); user != nil {
+		return user.(*domain.User), args.Error(1)
+	}
+	return nil, args.Error(1)
+}
+
 func (m *mockUserRepository) FindByID(ctx context.Context, id uuid.UUID) (*domain.User, error) {
 	args := m.Called(ctx, id)
 	if user := args.Get(0); user != nil {

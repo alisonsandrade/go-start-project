@@ -73,7 +73,7 @@ func (m *mockUserService) SoftDeleteUserAsAdmin(ctx context.Context, userID uuid
 	return m.Called(ctx, userID).Error(0)
 }
 
-func (m *mockUserService) SeedDefaultAdmin(ctx context.Context, name, email, password string) error {
+func (m *mockUserService) SeedDefaultSuperAdmin(ctx context.Context, name, email, password string) error {
 	return m.Called(ctx, name, email, password).Error(0)
 }
 

@@ -47,6 +47,47 @@ func TestNewUserRejectsInvalidValues(t *testing.T) {
 	}
 }
 
+func TestChangeUserTenantRequestValidate(t *testing.T) {
+	tests := []struct {
+		name    string
+		request ChangeUserTenantRequest
+		wantErr bool
+	}{
+		{
+			name: "valid tenant and role",
+			request: ChangeUserTenantRequest{
+				TenantID: uuid.New(),
+				RoleID:   uuid.New(),
+			},
+		},
+		{
+			name: "missing tenant",
+			request: ChangeUserTenantRequest{
+				RoleID: uuid.New(),
+			},
+			wantErr: true,
+		},
+		{
+			name: "missing role",
+			request: ChangeUserTenantRequest{
+				TenantID: uuid.New(),
+			},
+			wantErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := tt.request.Validate()
+			if tt.wantErr {
+				assert.Error(t, err)
+				return
+			}
+			assert.NoError(t, err)
+		})
+	}
+}
+
 func TestUserValidate(t *testing.T) {
 	roleID := uuid.New()
 	validUser := func() *User {

@@ -4,11 +4,14 @@ package users
 import (
 	"context"
 	"errors"
+	"fmt"
 
+	"github.com/alisonsandrade/go-start-project/internal/platform/database"
 	"github.com/alisonsandrade/go-start-project/internal/roles"
 	"github.com/alisonsandrade/go-start-project/internal/users/domain"
 	pkgDomain "github.com/alisonsandrade/go-start-project/pkg/domain"
 	"github.com/alisonsandrade/go-start-project/pkg/pagination"
+	"github.com/alisonsandrade/go-start-project/pkg/token"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
@@ -42,16 +45,25 @@ type UserService interface {
 	SoftDeleteUserAsAdmin(ctx context.Context, id uuid.UUID) error
 
 	// Seed
-	SeedDefaultAdmin(ctx context.Context, name, email, password string) error
+	SeedDefaultSuperAdmin(ctx context.Context, name, email, password string) error
 }
 
 type userService struct {
-	userRepo UserRepository
-	roleRepo roles.RoleRepository
+	userRepo  UserRepository
+	roleRepo  roles.RoleRepository
+	txManager database.TxManager
 }
 
-func NewUserService(userRepo UserRepository, roleRepo roles.RoleRepository) UserService {
-	return &userService{userRepo: userRepo, roleRepo: roleRepo}
+func NewUserService(
+	userRepo UserRepository,
+	roleRepo roles.RoleRepository,
+	txManager database.TxManager,
+) UserService {
+	return &userService{
+		userRepo:  userRepo,
+		roleRepo:  roleRepo,
+		txManager: txManager,
+	}
 }
 
 /*************************************************************************************************
@@ -216,16 +228,46 @@ func (s *userService) UpdateUserAsAdmin(ctx context.Context, id uuid.UUID, dto d
 }
 
 func (s *userService) ChangeUserTenant(ctx context.Context, id uuid.UUID, dto domain.ChangeUserTenantRequest) error {
-	if dto.TenantID == uuid.Nil || dto.RoleID == uuid.Nil {
-		return errors.New("tenant_id e role_id são obrigatórios")
+	// 1. Extrai os claims originais do Super Admin
+	claims, ok := ctx.Value(token.ClaimsContextKey).(*token.CustomClaims)
+	if !ok || claims == nil {
+		return errors.New("usuário não autenticado")
 	}
-	if err := s.userRepo.ChangeTenant(ctx, id, dto.TenantID, dto.RoleID); err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return ErrUserNotFound
-		}
+
+	if !claims.IsSuperAdmin {
+		return errors.New("apenas super admins podem alterar o tenant de um usuário")
+	}
+
+	if err := dto.Validate(); err != nil {
 		return err
 	}
-	return nil
+
+	// Operação de transações atomizadas
+	return s.txManager.DoInTx(ctx, func(ctxTx context.Context) error {
+		if dto.TenantID == claims.TenantID {
+			return errors.New("o usuário já pertence a este tenant")
+		}
+
+		role, err := s.roleRepo.GetByID(ctxTx, dto.RoleID)
+		if err != nil {
+			return fmt.Errorf("role não encontrada: %w", err)
+		}
+
+		user, err := s.userRepo.FindByID(ctxTx, id)
+		if err != nil {
+			return err
+		}
+
+		// Atualizam os vínculos
+		user.TenantID = dto.TenantID
+		user.RoleID = role.ID
+
+		if err := s.userRepo.Update(ctxTx, user); err != nil {
+			return err
+		}
+
+		return nil
+	})
 }
 
 func (s *userService) SoftDeleteUserAsAdmin(ctx context.Context, id uuid.UUID) error {

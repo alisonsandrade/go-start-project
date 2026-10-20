@@ -41,11 +41,8 @@ func NewRoleRepository(db *gorm.DB) RoleRepository {
 
 // Create persists a new role and its many-to-many permission assciations
 func (r *roleRepository) Create(ctx context.Context, role *domain.RoleEntity) error {
-	role.IsSystem = false // safety clause
-	return r.db.
-		WithContext(ctx).
-		Scopes(database.TenantScope(ctx)).
-		Create(role).Error
+	db := database.ExtractTx(ctx, r.db)
+	return db.WithContext(ctx).Create(role).Error
 }
 
 // GetByID returns a role by its UUID with its permissions eagerly loaded
@@ -115,7 +112,8 @@ func (r *roleRepository) List(ctx context.Context, limit, offset int) ([]domain.
 // associations (attach/detach) is done explicitly in a dedicated method,
 // not as a side effect of Update.
 func (r *roleRepository) Update(ctx context.Context, role *domain.RoleEntity) error {
-	return r.db.
+	db := database.ExtractTx(ctx, r.db)
+	return db.
 		WithContext(ctx).
 		Scopes(database.TenantScope(ctx)).
 		Model(role).
@@ -128,7 +126,8 @@ func (r *roleRepository) Update(ctx context.Context, role *domain.RoleEntity) er
 // the role is a system role. That business rule lives in the service layer.
 func (r *roleRepository) Delete(ctx context.Context, id uuid.UUID) error {
 	var role domain.RoleEntity
-	return r.db.
+	db := database.ExtractTx(ctx, r.db)
+	return db.
 		WithContext(ctx).
 		Scopes(database.TenantScope(ctx)).
 		Delete(&role, "id = ?", id).Error

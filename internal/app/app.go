@@ -72,7 +72,9 @@ func New() (*App, error) {
 	userRepo := users.NewUserRepository(db)
 	tokenRepo := auth.NewTokenRepository(db)
 	roleRepo := roles.NewRoleRepository(db)
+	permissionRepo := roles.NewPermissionRepository(db)
 	tenantRepo := tenants.NewRepository(db)
+	txManager := database.NewTxManager(db)
 
 	// Registra o middleware de auditoria antes das rotas
 	r.Use(audit.Middleware(auditRepo, cfg.JWTSecret))
@@ -80,10 +82,10 @@ func New() (*App, error) {
 	// Inicializa o serviço de e-mail
 	emailService := mailer.NewWorkerMailer(3, 100)
 
-	authService := auth.NewAuthService(userRepo, tokenRepo, cfg, emailService)
-	userService := users.NewUserService(userRepo, roleRepo)
+	authService := auth.NewAuthService(userRepo, tokenRepo, cfg, emailService, txManager)
+	userService := users.NewUserService(userRepo, roleRepo, txManager)
 	roleService := roles.NewRoleService(roleRepo)
-	tenantService := tenants.NewService(tenantRepo)
+	tenantService := tenants.NewService(tenantRepo, roleRepo, permissionRepo, txManager)
 
 	// --- SEED DO ADMIN INICIAL ---
 	ctx := context.WithValue(
@@ -91,13 +93,13 @@ func New() (*App, error) {
 		token.ClaimsContextKey,
 		&token.CustomClaims{TenantID: token.DefaultTenantID},
 	)
-	if err := userService.SeedDefaultAdmin(
+	if err := userService.SeedDefaultSuperAdmin(
 		ctx,
 		cfg.AdminSeed.Name,
 		cfg.AdminSeed.Email,
 		cfg.AdminSeed.Password,
 	); err != nil {
-		log.Printf("⚠ Aviso: não foi possível executar a seed do admin: %v", err)
+		log.Printf("⚠ Aviso: não foi possível executar a seed do Super Admin: %v", err)
 	}
 
 	authHandler := auth.NewAuthHandler(authService)

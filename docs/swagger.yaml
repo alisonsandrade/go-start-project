@@ -1,23 +1,4 @@
 definitions:
-  apiresponse.ErrorResponse:
-    properties:
-      code:
-        example: VALIDATION_FAILED
-        type: string
-      details:
-        additionalProperties:
-          type: string
-        type: object
-      message:
-        example: mensagem de erro
-        type: string
-    type: object
-  apiresponse.MessageResponse:
-    properties:
-      message:
-        example: operation completed successfully
-        type: string
-    type: object
   domain.AuthResponseDTO:
     properties:
       access_token:
@@ -51,6 +32,7 @@ definitions:
   domain.CreateRoleRequest:
     properties:
       description:
+        maxLength: 255
         type: string
       name:
         maxLength: 50
@@ -62,36 +44,56 @@ definitions:
   domain.CreateTenantRequest:
     properties:
       document:
+        maxLength: 30
+        minLength: 3
         type: string
       name:
+        maxLength: 150
+        minLength: 2
         type: string
       settings:
         type: object
+    required:
+    - document
+    - name
     type: object
   domain.CreateUserRequest:
     properties:
       avatar_url:
         example: https://github.com/alisonsandrade/avatar.jpg
+        maxLength: 255
         type: string
       bio:
         example: This is my bio
+        maxLength: 255
         type: string
       email:
         example: alison.andrade@email.com
+        maxLength: 150
         type: string
       job_title:
         example: Software Engineer
+        maxLength: 100
         type: string
       name:
         example: Alison Andrade
+        maxLength: 100
+        minLength: 3
         type: string
       password:
+        minLength: 8
         type: string
       phone:
         example: "75988632510"
+        maxLength: 20
         type: string
       role_id:
         type: string
+    required:
+    - email
+    - name
+    - password
+    - role_id
     type: object
   domain.ForgotPasswordDTO:
     properties:
@@ -169,6 +171,8 @@ definitions:
         items:
           type: string
         type: array
+    required:
+    - permission_ids
     type: object
   domain.ResetPasswordDTO:
     properties:
@@ -206,11 +210,17 @@ definitions:
   domain.Tenant:
     properties:
       document:
+        maxLength: 30
+        minLength: 2
         type: string
       name:
+        maxLength: 150
+        minLength: 5
         type: string
       settings:
         type: object
+    required:
+    - name
     type: object
   domain.TenantPageResponse:
     properties:
@@ -224,6 +234,7 @@ definitions:
   domain.UpdateRoleRequest:
     properties:
       description:
+        maxLength: 255
         type: string
       name:
         maxLength: 50
@@ -235,8 +246,12 @@ definitions:
   domain.UpdateTenantRequest:
     properties:
       document:
+        maxLength: 30
+        minLength: 3
         type: string
       name:
+        maxLength: 150
+        minLength: 2
         type: string
       settings:
         type: object
@@ -245,18 +260,24 @@ definitions:
     properties:
       avatar_url:
         example: https://github.com/alisonsandrade/avatar.jpg
+        maxLength: 255
         type: string
       bio:
         example: Desenvolvedor Backend Go
+        maxLength: 255
         type: string
       job_title:
         example: Tech Lead
+        maxLength: 100
         type: string
       name:
         example: Alison Andrade
+        maxLength: 100
+        minLength: 3
         type: string
       phone:
         example: "7599999999"
+        maxLength: 20
         type: string
     type: object
   domain.User:
@@ -271,6 +292,8 @@ definitions:
       email_verified:
         type: boolean
       is_active:
+        type: boolean
+      is_super_admin:
         type: boolean
       job_title:
         maxLength: 100
@@ -331,6 +354,25 @@ definitions:
       total_pages:
         type: integer
     type: object
+  platform.ErrorResponse:
+    properties:
+      code:
+        example: VALIDATION_FAILED
+        type: string
+      details:
+        additionalProperties:
+          type: string
+        type: object
+      message:
+        example: mensagem de erro
+        type: string
+    type: object
+  platform.MessageResponse:
+    properties:
+      message:
+        example: operação realizada com sucesso
+        type: string
+    type: object
 info:
   contact: {}
   description: API do projeto Go Start.
@@ -356,23 +398,23 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/apiresponse.MessageResponse'
+            $ref: '#/definitions/platform.MessageResponse'
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "422":
           description: Unprocessable Entity
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Change password
@@ -395,15 +437,15 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/apiresponse.MessageResponse'
+            $ref: '#/definitions/platform.MessageResponse'
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "422":
           description: Unprocessable Entity
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
       summary: Request password reset
       tags:
       - Auth
@@ -430,19 +472,19 @@ paths:
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "422":
           description: Unprocessable Entity
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
       summary: User authentication
       tags:
       - Auth
@@ -455,15 +497,15 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/apiresponse.MessageResponse'
+            $ref: '#/definitions/platform.MessageResponse'
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Logout
@@ -492,15 +534,15 @@ paths:
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "422":
           description: Unprocessable Entity
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
       summary: Refresh session (tokens)
       tags:
       - Auth
@@ -527,19 +569,19 @@ paths:
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "409":
           description: Conflict
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "422":
           description: Unprocessable Entity
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
       summary: Public user registration
       tags:
       - Auth
@@ -560,15 +602,15 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/apiresponse.MessageResponse'
+            $ref: '#/definitions/platform.MessageResponse'
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "422":
           description: Unprocessable Entity
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
       summary: Reset password
       tags:
       - Auth
@@ -594,15 +636,15 @@ paths:
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "403":
           description: Forbidden
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Listar papéis paginados (RBAC - ADMIN)
@@ -629,15 +671,15 @@ paths:
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "409":
           description: Conflict
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Create role
@@ -658,23 +700,23 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/apiresponse.MessageResponse'
+            $ref: '#/definitions/platform.MessageResponse'
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "404":
           description: Not Found
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "409":
           description: Conflict
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Delete role
@@ -698,15 +740,15 @@ paths:
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "404":
           description: Not Found
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Get role
@@ -738,19 +780,19 @@ paths:
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "404":
           description: Not Found
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "409":
           description: Conflict
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Update role
@@ -779,23 +821,23 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/apiresponse.MessageResponse'
+            $ref: '#/definitions/platform.MessageResponse'
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "404":
           description: Not Found
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "409":
           description: Conflict
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Replace role permissions
@@ -823,11 +865,11 @@ paths:
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
       security:
       - BearerAuth: []
       summary: List tenants
@@ -854,15 +896,15 @@ paths:
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "409":
           description: Conflict
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Register tenant
@@ -883,23 +925,23 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/apiresponse.MessageResponse'
+            $ref: '#/definitions/platform.MessageResponse'
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "403":
           description: Forbidden
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "404":
           description: Not Found
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Delete tenant
@@ -923,15 +965,15 @@ paths:
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "404":
           description: Not Found
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Get tenant
@@ -963,23 +1005,23 @@ paths:
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "404":
           description: Not Found
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "409":
           description: Conflict
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Update tenant
@@ -998,15 +1040,15 @@ paths:
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "404":
           description: Not Found
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Get current tenant
@@ -1035,15 +1077,15 @@ paths:
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "403":
           description: Forbidden
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Listar usuários paginados (RBAC - ADMIN)
@@ -1052,7 +1094,8 @@ paths:
     post:
       consumes:
       - application/json
-      description: Cria um novo usuário para acesso ao sistema.
+      description: Cria um novo usuário para acesso ao sistema. Essa funcionalidade
+        só é possível para usuários com perfil de 'ADMIN'
       parameters:
       - description: Campos para cadastrar novo usuário
         in: body
@@ -1070,19 +1113,19 @@ paths:
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "409":
           description: Conflict
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Criar um novo perfil do usuário
@@ -1103,23 +1146,23 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/apiresponse.MessageResponse'
+            $ref: '#/definitions/platform.MessageResponse'
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "404":
           description: Not Found
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Soft delete perfil user by ID
@@ -1143,19 +1186,19 @@ paths:
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "404":
           description: Not Found
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Obter perfil do usuário
@@ -1187,19 +1230,19 @@ paths:
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "404":
           description: Not Found
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Update perfil user
@@ -1231,19 +1274,19 @@ paths:
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "403":
           description: Forbidden
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "404":
           description: Not Found
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Alterar tenant do usuário
@@ -1258,19 +1301,19 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/apiresponse.MessageResponse'
+            $ref: '#/definitions/platform.MessageResponse'
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "404":
           description: Not Found
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Deletar perfil do usuário logado (Soft Delete)
@@ -1288,15 +1331,15 @@ paths:
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "404":
           description: Not Found
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Obter perfil do usuário autenticado
@@ -1323,19 +1366,19 @@ paths:
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "404":
           description: Not Found
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/apiresponse.ErrorResponse'
+            $ref: '#/definitions/platform.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Atualizar perfil do usuário logado

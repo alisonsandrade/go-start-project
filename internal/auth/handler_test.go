@@ -85,7 +85,7 @@ func TestAuthHandler_Register(t *testing.T) {
 
 		handler.Register(rr, req)
 
-		assert.Equal(t, http.StatusBadRequest, rr.Code)
+		assert.Equal(t, http.StatusUnprocessableEntity, rr.Code)
 	})
 
 	t.Run("returns 409 when email is already registered", func(t *testing.T) {
@@ -184,7 +184,7 @@ func TestAuthHandler_RefreshToken(t *testing.T) {
 
 		handler.RefreshToken(rr, req)
 
-		assert.Equal(t, http.StatusBadRequest, rr.Code)
+		assert.Equal(t, http.StatusUnprocessableEntity, rr.Code)
 	})
 
 	t.Run("returns 200 when token is refreshed", func(t *testing.T) {
@@ -438,16 +438,11 @@ func TestAuthHandler_ErrorBranches(t *testing.T) {
 		dto := domain.ResetPasswordDTO{Token: "token", NewPassword: "short"}
 		payload, _ := json.Marshal(dto)
 
-		mockSvc.On("ResetPassword", mock.Anything, dto.Token, dto.NewPassword).
-			Return(errors.New("password must be at least 8 characteres long")).
-			Once()
-
 		req := httptest.NewRequest(http.MethodPost, "/api/auth/reset-password", bytes.NewReader(payload))
 		rr := httptest.NewRecorder()
 
 		handler.ResetPassword(rr, req)
-		assert.Equal(t, http.StatusBadRequest, rr.Code)
-		mockSvc.AssertExpectations(t)
+		assert.Equal(t, http.StatusUnprocessableEntity, rr.Code)
 	})
 
 	t.Run("ChangePassword returns 400 when password validation fails", func(t *testing.T) {
@@ -459,11 +454,9 @@ func TestAuthHandler_ErrorBranches(t *testing.T) {
 		ctx := context.WithValue(req.Context(), auth.UserClaimsKey, &token.CustomClaims{UserID: userID})
 		req = req.WithContext(ctx)
 
-		mockSvc.On("ChangePassword", mock.Anything, userID, dto).Return(errors.New("password too short")).Once()
-
 		rr := httptest.NewRecorder()
 		handler.ChangePassword(rr, req)
-		assert.Equal(t, http.StatusBadRequest, rr.Code)
+		assert.Equal(t, http.StatusUnprocessableEntity, rr.Code)
 	})
 
 	t.Run("ChangePassword return error 400 when invalid request body", func(t *testing.T) {
@@ -477,6 +470,5 @@ func TestAuthHandler_ErrorBranches(t *testing.T) {
 		rr := httptest.NewRecorder()
 		handler.ChangePassword(rr, req)
 		assert.Equal(t, http.StatusBadRequest, rr.Code)
-		mockSvc.AssertExpectations(t)
 	})
 }

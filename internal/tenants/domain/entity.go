@@ -1,3 +1,4 @@
+// Package domain represents the system client
 package domain
 
 import (
@@ -19,8 +20,8 @@ var (
 
 type Tenant struct {
 	baseDomain.BaseModel `swaggerignore:"true"`
-	Name                 string         `gorm:"size:150;not null" json:"name"`
-	Document             string         `gorm:"size:30;not null;uniqueIndex" json:"document"`
+	Name                 string         `gorm:"size:150;not null" validate:"min=5,max=150,required" json:"name"`
+	Document             string         `gorm:"size:30;not null;uniqueIndex" validate:"min=2,max=30" json:"document"`
 	Settings             datatypes.JSON `gorm:"type:jsonb;not null;default:'{}'" json:"settings" swaggertype:"object"`
 }
 
@@ -42,9 +43,6 @@ func (t *Tenant) Validate() error {
 	}
 	if t.Document == "" {
 		return ErrDocumentRequired
-	}
-	if len(t.Document) < 5 || len(t.Document) > 30 {
-		return ErrDocumentInvalid
 	}
 	return nil
 }

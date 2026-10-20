@@ -4,14 +4,20 @@ import (
 	"context"
 	"errors"
 
+	baseDomain "github.com/alisonsandrade/go-start-project/internal/domain"
+	"github.com/alisonsandrade/go-start-project/internal/platform/database"
+	"github.com/alisonsandrade/go-start-project/internal/roles"
+	rolesDomain "github.com/alisonsandrade/go-start-project/internal/roles/domain"
 	"github.com/alisonsandrade/go-start-project/internal/tenants/domain"
 	"github.com/alisonsandrade/go-start-project/pkg/pagination"
 	"github.com/google/uuid"
 	"gorm.io/datatypes"
 )
 
-var ErrAlreadyExists = errors.New("tenant already exists")
-var ErrNotFound = errors.New("tenant not found")
+var (
+	ErrAlreadyExists = errors.New("tenant already exists")
+	ErrNotFound      = errors.New("tenant not found")
+)
 
 type Service interface {
 	Create(ctx context.Context, request domain.CreateTenantRequest) (*domain.Tenant, error)
@@ -22,11 +28,28 @@ type Service interface {
 }
 
 type service struct {
-	repo Repository
+	repo           Repository
+	txManager      database.TxManager
+	roleRepo       roles.RoleRepository
+	permissionRepo roles.PermissionRepository
 }
 
-func NewService(repo Repository) Service {
-	return &service{repo: repo}
+func NewService(
+	repo Repository,
+	roleRepo roles.RoleRepository,
+	permissionRepo roles.PermissionRepository,
+	txManager ...database.TxManager,
+) Service {
+	var manager database.TxManager
+	if len(txManager) > 0 {
+		manager = txManager[0]
+	}
+	return &service{
+		repo:           repo,
+		roleRepo:       roleRepo,
+		permissionRepo: permissionRepo,
+		txManager:      manager,
+	}
 }
 
 func (s *service) Create(ctx context.Context, request domain.CreateTenantRequest) (*domain.Tenant, error) {
@@ -47,7 +70,54 @@ func (s *service) Create(ctx context.Context, request domain.CreateTenantRequest
 		return nil, ErrAlreadyExists
 	}
 
-	if err := s.repo.Create(ctx, tenant); err != nil {
+	// Operaçao de transações atômica
+	err = s.txManager.DoInTx(ctx, func(ctxTx context.Context) error {
+		// 1. Create Tenant
+		if err := s.repo.Create(ctxTx, tenant); err != nil {
+			return err
+		}
+
+		// 2. Get all global permissions system
+		allPermissions, err := s.permissionRepo.List(ctxTx)
+		if err != nil {
+			return err
+		}
+
+		// 3. Includes in Role ADMIN all permissions
+		adminRole := &rolesDomain.RoleEntity{
+			BaseModelTenant: baseDomain.BaseModelTenant{TenantID: tenant.ID},
+			Name:            "ADMIN",
+			Description:     "Administrador da Empresa",
+			IsSystem:        true,
+			Permissions:     allPermissions,
+		}
+
+		if err := s.roleRepo.Create(ctxTx, adminRole); err != nil {
+			return err
+		}
+
+		// 4. Create the Role USER stand with just basic permissions
+		var basicPerms []rolesDomain.Permission
+		for _, p := range allPermissions {
+			if p.Code == string(rolesDomain.PermissionReadUser) {
+				basicPerms = append(basicPerms, p)
+			}
+		}
+
+		userRole := &rolesDomain.RoleEntity{
+			BaseModelTenant: baseDomain.BaseModelTenant{TenantID: tenant.ID},
+			Name:            "USER",
+			Description:     "Usuário comum",
+			IsSystem:        true,
+			Permissions:     basicPerms,
+		}
+		if err := s.roleRepo.Create(ctxTx, userRole); err != nil {
+			return err
+		}
+
+		return nil
+	})
+	if err != nil {
 		return nil, err
 	}
 	return tenant, nil

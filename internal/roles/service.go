@@ -7,6 +7,7 @@ import (
 
 	"github.com/alisonsandrade/go-start-project/internal/roles/domain"
 	"github.com/alisonsandrade/go-start-project/pkg/pagination"
+	"github.com/alisonsandrade/go-start-project/pkg/token"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
@@ -39,6 +40,12 @@ func NewRoleService(repo RoleRepository) RoleService {
 
 // Create creates a new role ensuring name uniqueness.
 func (s *roleService) Create(ctx context.Context, role *domain.RoleEntity) (*domain.RoleEntity, error) {
+	claims, ok := ctx.Value(token.ClaimsContextKey).(*token.CustomClaims)
+	if ok && claims != nil {
+		role.TenantID = claims.TenantID
+	}
+
+	role.IsSystem = false // Trava de segurança
 	role.Name = domain.NormalizeRoleName(role.Name)
 
 	_, err := s.repo.GetByName(ctx, role.Name)

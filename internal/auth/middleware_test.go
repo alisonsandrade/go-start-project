@@ -56,7 +56,7 @@ func TestAuthMiddleware(t *testing.T) {
 
 	t.Run("injects claims into context and continues when token is valid", func(t *testing.T) {
 		userID := uuid.New()
-		tokenStr, err := token.GenerateToken(userID, "user@test.com", uuid.New(), cfg.JWTSecret, 1)
+		tokenStr, err := token.GenerateToken(userID, "user@test.com", uuid.New(), cfg.JWTSecret, 1, false, uuid.New())
 		assert.NoError(t, err)
 
 		req := httptest.NewRequest(http.MethodGet, "/api/protected", nil)

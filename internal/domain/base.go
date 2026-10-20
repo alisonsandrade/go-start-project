@@ -35,6 +35,13 @@ func (base *BaseModelTenant) BeforeCreate(tx *gorm.DB) error {
 		return errors.New("tenant_id é obrigatório para criar este registro")
 	}
 
+	// Verifica se a struct possui um TenandID preenchido e se quem está requisitando é super admin
+	if base.TenantID != uuid.Nil {
+		if claims.IsSuperAdmin {
+			return base.BaseModel.BeforeCreate(tx)
+		}
+	}
+
 	base.TenantID = claims.TenantID
 	return base.BaseModel.BeforeCreate(tx)
 }
