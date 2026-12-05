@@ -11,6 +11,13 @@ ifneq (,$(wildcard ./.env))
 	export
 endif
 
+# Executa o comando de acordo com o OS
+ifeq ($(OS),Windows_NT)
+	RM_TMP = if exist tmp\main.exe del /f /q tmp\main.exe
+else
+	RM_TMP = rm -f ./tmp/main ./tmp/main.exe
+endif
+
 # Nome do binário e caminho do entrypoint
 BINARY_NAME := api
 MAIN_PATH   := ./cmd/api
@@ -47,8 +54,8 @@ build: ## Compila o binario em ./bin
 	go build -o bin/$(BINARY_NAME) $(MAIN_PATH)
 
 dev: ## Executa o live reload com a configuracao do Air
-	rm -f ./tmp/main ./tmp/main.exe
-	air -c .air.toml
+	$(RM_TMP)
+	air
 
 clean: ## Remove artefatos de build
 	rm -rf bin/
