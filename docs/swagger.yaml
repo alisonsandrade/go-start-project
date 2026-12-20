@@ -1,4 +1,18 @@
 definitions:
+  domain.AdminUpdateUserRequest:
+    properties:
+      email:
+        maxLength: 150
+        type: string
+      is_active:
+        type: boolean
+      name:
+        maxLength: 100
+        minLength: 3
+        type: string
+      role_id:
+        type: string
+    type: object
   domain.AuthResponseDTO:
     properties:
       access_token:
@@ -19,16 +33,6 @@ definitions:
     - current_password
     - new_password
     type: object
-  domain.ChangeUserTenantRequest:
-    properties:
-      role_id:
-        type: string
-      tenant_id:
-        type: string
-    required:
-    - role_id
-    - tenant_id
-    type: object
   domain.CreateRoleRequest:
     properties:
       description:
@@ -39,22 +43,6 @@ definitions:
         minLength: 2
         type: string
     required:
-    - name
-    type: object
-  domain.CreateTenantRequest:
-    properties:
-      document:
-        maxLength: 30
-        minLength: 3
-        type: string
-      name:
-        maxLength: 150
-        minLength: 2
-        type: string
-      settings:
-        type: object
-    required:
-    - document
     - name
     type: object
   domain.CreateUserRequest:
@@ -207,30 +195,6 @@ definitions:
       meta:
         $ref: '#/definitions/pagination.Meta'
     type: object
-  domain.Tenant:
-    properties:
-      document:
-        maxLength: 30
-        minLength: 2
-        type: string
-      name:
-        maxLength: 150
-        minLength: 5
-        type: string
-      settings:
-        type: object
-    required:
-    - name
-    type: object
-  domain.TenantPageResponse:
-    properties:
-      data:
-        items:
-          $ref: '#/definitions/domain.Tenant'
-        type: array
-      meta:
-        $ref: '#/definitions/pagination.Meta'
-    type: object
   domain.UpdateRoleRequest:
     properties:
       description:
@@ -242,19 +206,6 @@ definitions:
         type: string
     required:
     - name
-    type: object
-  domain.UpdateTenantRequest:
-    properties:
-      document:
-        maxLength: 30
-        minLength: 3
-        type: string
-      name:
-        maxLength: 150
-        minLength: 2
-        type: string
-      settings:
-        type: object
     type: object
   domain.UpdateUserRequest:
     properties:
@@ -843,217 +794,6 @@ paths:
       summary: Replace role permissions
       tags:
       - Roles
-  /api/tenants:
-    get:
-      description: Returns tenants using page and limit pagination.
-      parameters:
-      - description: Page number
-        in: query
-        name: page
-        type: integer
-      - description: 'Items per page (default: 10, max: 100)'
-        in: query
-        name: limit
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/domain.TenantPageResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/platform.ErrorResponse'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/platform.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: List tenants
-      tags:
-      - Tenants
-    post:
-      consumes:
-      - application/json
-      description: Creates a tenant with its identification document and settings.
-      parameters:
-      - description: Tenant data
-        in: body
-        name: payload
-        required: true
-        schema:
-          $ref: '#/definitions/domain.CreateTenantRequest'
-      produces:
-      - application/json
-      responses:
-        "201":
-          description: Created
-          schema:
-            $ref: '#/definitions/domain.Tenant'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/platform.ErrorResponse'
-        "409":
-          description: Conflict
-          schema:
-            $ref: '#/definitions/platform.ErrorResponse'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/platform.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Register tenant
-      tags:
-      - Tenants
-  /api/tenants/{id}:
-    delete:
-      description: Soft deletes a tenant. Requires tenant management permission.
-      parameters:
-      - description: Tenant ID
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/platform.MessageResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/platform.ErrorResponse'
-        "403":
-          description: Forbidden
-          schema:
-            $ref: '#/definitions/platform.ErrorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/platform.ErrorResponse'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/platform.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Delete tenant
-      tags:
-      - Tenants
-    get:
-      description: Returns a tenant by its UUID.
-      parameters:
-      - description: Tenant ID
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/domain.Tenant'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/platform.ErrorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/platform.ErrorResponse'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/platform.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Get tenant
-      tags:
-      - Tenants
-    put:
-      consumes:
-      - application/json
-      description: Updates tenant registration data.
-      parameters:
-      - description: Tenant ID
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: Tenant data
-        in: body
-        name: payload
-        required: true
-        schema:
-          $ref: '#/definitions/domain.UpdateTenantRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/domain.Tenant'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/platform.ErrorResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/platform.ErrorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/platform.ErrorResponse'
-        "409":
-          description: Conflict
-          schema:
-            $ref: '#/definitions/platform.ErrorResponse'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/platform.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Update tenant
-      tags:
-      - Tenants
-  /api/tenants/me:
-    get:
-      description: Returns only the tenant associated with the authenticated user.
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/domain.Tenant'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/platform.ErrorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/platform.ErrorResponse'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/platform.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Get current tenant
-      tags:
-      - Tenants
   /api/users:
     get:
       description: Retorna lista paginada de usuários cadastrados. Acesso restrito
@@ -1214,12 +954,12 @@ paths:
         name: id
         required: true
         type: string
-      - description: Fields for udpate
+      - description: Fields for update
         in: body
         name: payload
         required: true
         schema:
-          $ref: '#/definitions/domain.UpdateUserRequest'
+          $ref: '#/definitions/domain.AdminUpdateUserRequest'
       produces:
       - application/json
       responses:
@@ -1246,50 +986,6 @@ paths:
       security:
       - BearerAuth: []
       summary: Update perfil user
-      tags:
-      - Admin
-  /api/users/{id}/tenant:
-    patch:
-      consumes:
-      - application/json
-      description: Move um usuário para outro tenant e aplica uma role pertencente
-        ao destino.
-      parameters:
-      - description: User ID
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: Tenant e role de destino
-        in: body
-        name: payload
-        required: true
-        schema:
-          $ref: '#/definitions/domain.ChangeUserTenantRequest'
-      produces:
-      - application/json
-      responses:
-        "204":
-          description: No Content
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/platform.ErrorResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/platform.ErrorResponse'
-        "403":
-          description: Forbidden
-          schema:
-            $ref: '#/definitions/platform.ErrorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/platform.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Alterar tenant do usuário
       tags:
       - Admin
   /api/users/me:

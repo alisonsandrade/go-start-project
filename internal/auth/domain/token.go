@@ -9,7 +9,7 @@ import (
 )
 
 type RefreshToken struct {
-	baseDomain.BaseModelTenant
+	baseDomain.BaseModel
 	UserID    uuid.UUID `gorm:"type:uuid;not null;index" json:"user_id"`
 	Token     string    `gorm:"size:512;uniqueIndex;not null" json:"token"`
 	ExpiresAt time.Time `gorm:"not null" json:"expires_at"`

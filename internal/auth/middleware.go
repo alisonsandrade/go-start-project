@@ -13,9 +13,7 @@ import (
 
 	"github.com/alisonsandrade/go-start-project/internal/config"
 	"github.com/alisonsandrade/go-start-project/internal/platform"
-	"github.com/alisonsandrade/go-start-project/internal/platform/database"
 	"github.com/alisonsandrade/go-start-project/pkg/token"
-	"github.com/google/uuid"
 )
 
 const (
@@ -54,24 +52,6 @@ func AuthMiddleware(cfg *config.Config) func(http.Handler) http.Handler {
 	}
 }
 
-func TenantContextMiddleware(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		tenantID := token.DefaultTenantID
-		if rawTenantID := r.Header.Get("X-Tenant-ID"); rawTenantID != "" {
-			parsedTenantID, err := uuid.Parse(rawTenantID)
-			if err != nil || parsedTenantID == uuid.Nil {
-				platform.ErrorWithCodeJSON(w, http.StatusBadRequest, platform.CodeInvalidTenantID, "tenant_id inválido")
-				return
-			}
-			tenantID = parsedTenantID
-		}
-
-		claims := &token.CustomClaims{TenantID: tenantID}
-		ctx := context.WithValue(r.Context(), UserClaimsKey, claims)
-		next.ServeHTTP(w, r.WithContext(ctx))
-	})
-}
-
 // RequireSuperAdmin bloqueia a requisição se o usuário não tiver a flag de IsSuperAdmin
 func RequireSuperAdmin() func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
@@ -87,12 +67,7 @@ func RequireSuperAdmin() func(http.Handler) http.Handler {
 				return
 			}
 
-			ctx, err := database.WithAllTenants(r.Context())
-			if err != nil {
-				platform.ErrorWithCodeJSON(w, http.StatusForbidden, platform.CodeForbidden, err.Error())
-				return
-			}
-			next.ServeHTTP(w, r.WithContext(ctx))
+			next.ServeHTTP(w, r)
 		})
 	}
 }

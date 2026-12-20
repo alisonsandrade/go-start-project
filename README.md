@@ -43,7 +43,7 @@ Boilerplate de API RESTful de alta performance em **Go**, estruturado sob os pri
 
 ## 🏛️ Arquitetura & Diferenciais de Engenharia
 
-O ecossistema é dividido em contextos isolados (`internal/auth`, `internal/users`, `internal/roles`, `internal/tenants`, `internal/audit`):
+O ecossistema é dividido em contextos isolados (`internal/auth`, `internal/users`, `internal/roles`, `internal/audit`):
 
 ```text
 HTTP Request → Middleware (RateLimit, JWT, Audit) → Handler → Service → Repository → DB
@@ -59,7 +59,7 @@ HTTP Request → Middleware (RateLimit, JWT, Audit) → Handler → Service → 
 * **Value Objects com Validação Rica (`pkg/domain`)**: `Email` e `Password` encapsulam validação, normalização e hashing antes de tocar a camada de dados.
 * **Auditoria Assíncrona (`internal/audit`)**: Middleware que intercepta ações mutativas (`POST`, `PUT`, `DELETE`), extrai o autor via Claims/Bearer Token e grava registros em background sem onerar a latência HTTP.
 * **Prevenção de Account Enumeration**: Rotas públicas de recuperação de senha e cadastro respondem de forma indistinguível para e-mails inexistentes.
-* **Multi-tenancy**: Cada usuário pertence a um único tenant. Usuários, roles, refresh tokens e auditoria carregam `tenant_id`; o escopo é aplicado nas queries pelo tenant do contexto autenticado e falha fechado quando ele não está disponível. O acesso entre tenants exige uma rota protegida por `RequireSuperAdmin`; a flag de superadmin no JWT, sozinha, não remove o escopo. Login, refresh e recuperação de senha localizam usuário/token por credenciais globalmente únicas e usam o `tenant_id` persistido para as operações seguintes.
+* **Single-tenant com RBAC global**: Usuários, roles, permissões, refresh tokens e auditoria são globais. O acesso administrativo é concedido pelas permissões associadas à role do usuário.
 * **Usuários pendentes**: O cadastro pode ser persistido antes da confirmação do e-mail. O campo `email_verified` representa esse estado sem criar um segundo tipo de usuário.
 
 ---
@@ -196,7 +196,7 @@ Swagger interativo em: **http://localhost:8000/swagger/index.html**
 │   │   ├── domain/                    # DTOs, Tokens e modelos de sessão
 │   │   ├── errors.go                  # Sentinel errors de autenticação
 │   │   ├── handler.go                 # Handlers (Login, Forgot, Reset, Change)
-│   │   ├── middleware.go              # Middleware de autorização JWT e TenantContext
+│   │   ├── middleware.go              # Middleware de autorização JWT
 │   │   ├── repository.go              # Persistência de Refresh Tokens
 │   │   └── service.go                 # Regras de negócio de credenciais
 │   ├── config/
@@ -214,14 +214,9 @@ Swagger interativo em: **http://localhost:8000/swagger/index.html**
 │   │   ├── permission_repository.go   # Consultas de permissões
 │   │   ├── repository.go              # Associação many-to-many de papéis
 │   │   └── service.go                 # Gestão de permissões e regras imutáveis
-│   ├── tenants/                       # Cadastro e administração de empresas/instituições
-│   │   ├── domain/                    # Tenant, DTOs e settings JSON
-│   │   ├── handler.go                 # Rotas de onboarding e administração
-│   │   ├── repository.go              # Persistência e paginação
-│   │   └── service.go                 # Validação e regras de tenant
 │   └── users/                         # Gestão de Usuários
 │       ├── domain/                    # Entidade User com hooks de validação GORM
-│       ├── handler.go                 # Rotas /me, transferência de tenant e administrativas
+│       ├── handler.go                 # Rotas /me e administrativas
 │       ├── repository.go              # Queries e Soft Delete
 │       ├── seed.go                    # Seed idempotente do Administrador inicial
 │       └── service.go                 # Regras de atualização e regras de usuário
@@ -266,14 +261,11 @@ ADMIN_DEFAULT_PASSWORD=Admin@123456
 
 Tabelas versionadas sequencialmente em `migrations/`:
 
-* `000001_create_users_table`: Tabela de usuários e extensão `uuid-ossp`/`pgcrypto`.
-* `000002_create_refresh_tokens_table`: Sessões persistidas de refresh token.
-* `000003_create_rbac_tables`: Tabelas `roles`, `permissions` e pivot `role_permissions`.
-* `000007_create_audit_logs`: Tabela `audit_logs` com índices em `user_id` e `created_at`.
-* `000008_add_tenant_scope`: Adiciona `tenant_id` às tabelas tenant-aware.
-* `000009_create_tenants_table`: Cria o cadastro de empresas/instituições e as FKs de tenant.
-* `000010_add_tenant_manage_permission`: Cria `tenant:manage` e concede a permissão ao role `ADMIN`.
-* `000012_add_user_email_verification`: Adiciona `email_verified` aos usuários para representar cadastros ainda não confirmados.
+* `000001_create_permissions`: Catálogo global de permissões.
+* `000002_create_roles_and_permissions`: Roles globais, pivot RBAC e seeds `ADMIN`/`USER`.
+* `000003_create_users`: Usuários com e-mail globalmente único.
+* `000004_create_refresh_tokens`: Sessões persistidas de refresh token.
+* `000005_create_audit_logs`: Auditoria de operações mutáveis.
 
 Comandos:
 
@@ -311,19 +303,7 @@ make migrate-down    # Reverte a última migração aplicada
 | `POST` | `/api/users` | Cadastro administrativo de novos usuários | Permissão `user:create` |
 | `GET` | `/api/users/{id}` | Busca perfil completo de usuário por UUID | Permissão `user:read` |
 | `PUT` | `/api/users/{id}` | Edição de permissões/dados de outro usuário | Permissão `user:update` |
-| `PATCH` | `/api/users/{id}/tenant` | Move o usuário para outro tenant e aplica uma role desse tenant | Permissão `user:update` |
 | `DELETE` | `/api/users/{id}` | Desativação forçada de usuário por UUID | Permissão `user:delete` |
-
-A aplicação usa um vínculo simples: cada usuário possui apenas um `tenant_id`. Para corrigir um cadastro feito no tenant errado, o administrador pode usar o endpoint de transferência informando também uma `role_id` existente no tenant de destino:
-
-```json
-{
-    "tenant_id": "00000000-0000-0000-0000-000000000002",
-    "role_id": "00000000-0000-0000-0000-000000000003"
-}
-```
-
-Tenant e role são validados na mesma transação. O usuário só é movido se ambos existirem e a role realmente pertencer ao tenant de destino.
 
 ### 🛡️ Papéis & Permissões (`/api/roles`)
 
@@ -336,43 +316,13 @@ Tenant e role são validados na mesma transação. O usuário só é movido se a
 | `DELETE` | `/api/roles/{id}` | Remove perfil (exceto papéis `is_system`) | Permissão `role:delete` |
 | `PUT` | `/api/roles/{id}/permissions` | Substitui a lista de permissões associadas ao perfil | Permissão `role:assign-permissions` |
 
-### 🏢 Tenants (`/api/tenants`)
-
-Um tenant representa uma empresa ou instituição. O campo `document` armazena o identificador oficial normalizado (por exemplo, CNPJ sem pontuação) e `settings` armazena configurações flexíveis em JSONB.
-
-| Método | Rota | Descrição | Acesso |
-| --- | --- | --- | --- |
-| `POST` | `/api/tenants` | Cria uma empresa/instituição | Permissão `tenant:manage` |
-| `GET` | `/api/tenants` | Lista tenants com `page` e `limit` | Permissão `tenant:manage` |
-| `GET` | `/api/tenants/{id}` | Consulta um tenant por UUID | Permissão `tenant:manage` |
-| `PUT` | `/api/tenants/{id}` | Atualiza nome, documento ou settings | Permissão `tenant:manage` |
-| `DELETE` | `/api/tenants/{id}` | Exclusão lógica de tenant | Permissão `tenant:manage` |
-| `GET` | `/api/tenants/me` | Consulta o tenant associado ao JWT atual | JWT |
-
-Exemplo de criação:
-
-```json
-{
-    "name": "Empresa Exemplo LTDA",
-    "document": "12.345.678/0001-90",
-    "settings": {
-        "locale": "pt-BR",
-        "timezone": "America/Sao_Paulo"
-    }
-}
-```
-
-O cadastro e as operações administrativas exigem a permissão `tenant:manage`, concedida ao role `ADMIN` pela migration `000010`. Usuários comuns podem consultar somente `/api/tenants/me`.
-
----
-
 ## 🔒 Mecanismos de Segurança e Concorrência
 
 1. **Rate Limiting Imune a Spoofing**: O middleware extrai o endereço físico da conexão (`net.SplitHostPort(r.RemoteAddr)`). Isso impede que invasores utilizem cabeçalhos falsificados (`X-Forwarded-For` ou `X-Real-IP`) para burlar contadores ou orquestrar negação de serviço contra IPs de terceiros.
 2. **Hashes Unidirecionais para Tokens de Recuperação**: O token temporário enviado ao e-mail do usuário não fica gravado no banco de dados. Armazena-se apenas o hash `SHA-256` da string, neutralizando o uso dos tokens em eventuais vazamentos de dumps de banco.
 3. **Invalidação de Sessão em Cascata**: Ao executar um reset de senha, todos os *Refresh Tokens* emitidos para o `user_id` são expurgados do banco, deslogando instantaneamente qualquer invasor que esteja usando uma sessão anterior.
 4. **Resiliência do Pipeline de Mensageria**: Caso o servidor precise ser reiniciado ou atualizado, o `sync.WaitGroup` garante que requisições de e-mail em curso sejam processadas até o fim antes da destruição dos canais de memória.
-5. **Isolamento por Tenant**: O `tenant_id` é aplicado às operações de persistência autenticadas. `X-Tenant-ID` é usado somente no cadastro público; login e recuperação localizam a conta pelo e-mail globalmente único, e refresh/reset resolvem o tenant pelo token persistido.
+5. **RBAC granular global**: roles e permissões são globais. O middleware distingue `401` sem claims válidas e `403` quando a role autenticada não possui a permissão exigida.
 
 ---
 

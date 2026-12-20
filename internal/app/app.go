@@ -27,9 +27,7 @@ import (
 	"github.com/alisonsandrade/go-start-project/internal/platform"
 	"github.com/alisonsandrade/go-start-project/internal/platform/database"
 	"github.com/alisonsandrade/go-start-project/internal/roles"
-	"github.com/alisonsandrade/go-start-project/internal/tenants"
 	"github.com/alisonsandrade/go-start-project/internal/users"
-	"github.com/alisonsandrade/go-start-project/pkg/token"
 )
 
 type App struct {
@@ -72,8 +70,6 @@ func New() (*App, error) {
 	userRepo := users.NewUserRepository(db)
 	tokenRepo := auth.NewTokenRepository(db)
 	roleRepo := roles.NewRoleRepository(db)
-	permissionRepo := roles.NewPermissionRepository(db)
-	tenantRepo := tenants.NewRepository(db)
 	txManager := database.NewTxManager(db)
 
 	// Registra o middleware de auditoria antes das rotas
@@ -85,14 +81,8 @@ func New() (*App, error) {
 	authService := auth.NewAuthService(userRepo, tokenRepo, cfg, emailService, txManager)
 	userService := users.NewUserService(userRepo, roleRepo, txManager)
 	roleService := roles.NewRoleService(roleRepo)
-	tenantService := tenants.NewService(tenantRepo, roleRepo, permissionRepo, txManager)
-
 	// --- SEED DO ADMIN INICIAL ---
-	ctx := context.WithValue(
-		context.Background(),
-		token.ClaimsContextKey,
-		&token.CustomClaims{TenantID: token.DefaultTenantID},
-	)
+	ctx := context.Background()
 	if err := userService.SeedDefaultSuperAdmin(
 		ctx,
 		cfg.AdminSeed.Name,
@@ -105,14 +95,11 @@ func New() (*App, error) {
 	authHandler := auth.NewAuthHandler(authService)
 	userHandler := users.NewUserHandler(userService)
 	roleHandler := roles.NewRoleHandler(roleService)
-	tenantHandler := tenants.NewHandler(tenantService)
-
 	// 5. Route registration by domain
 	r.Route("/api", func(api chi.Router) {
 		api.Mount("/auth", authHandler.AuthRoutes(cfg))
 		api.Mount("/users", userHandler.Routes(cfg, roleRepo))
 		api.Mount("/roles", roleHandler.Routes(cfg, roleRepo))
-		api.Mount("/tenants", tenantHandler.Routes(cfg, roleRepo))
 	})
 
 	// Health check handlers

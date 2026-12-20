@@ -91,8 +91,7 @@ func TestAuditMiddleware_AllScenarios(t *testing.T) {
 		mw := audit.Middleware(repo, jwtSecret)
 
 		userID := uuid.New()
-		tenantID := uuid.New()
-		claims := &token.CustomClaims{UserID: userID, TenantID: tenantID}
+		claims := &token.CustomClaims{UserID: userID}
 
 		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			// Escreve direto no body sem chamar WriteHeader primeiro para exercitar Write()
@@ -110,7 +109,6 @@ func TestAuditMiddleware_AllScenarios(t *testing.T) {
 		case <-repo.Signal:
 			assert.NotNil(t, repo.CapturedLog.UserID)
 			assert.Equal(t, userID, *repo.CapturedLog.UserID)
-			assert.Equal(t, tenantID, repo.CapturedLog.TenantID)
 			assert.Equal(t, "/api/roles", repo.CapturedLog.Resource)
 		case <-time.After(1 * time.Second):
 			t.Fatal("Timeout esperando persistencia de auditoria")
@@ -176,7 +174,12 @@ func TestAuditMiddleware_AllScenarios(t *testing.T) {
 		req1 := httptest.NewRequest(http.MethodPost, "/api/test-write-default", nil)
 		rec1 := httptest.NewRecorder()
 		mw(next1).ServeHTTP(rec1, req1)
-		<-repo.Signal
+
+		select {
+		case <-repo.Signal:
+		case <-time.After(1 * time.Second):
+			t.Fatal("Timeout esperando log no caso 1")
+		}
 
 		// Caso 2: Handler chama WriteHeader antes de Write (statusCode já definido)
 		next2 := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -186,6 +189,11 @@ func TestAuditMiddleware_AllScenarios(t *testing.T) {
 		req2 := httptest.NewRequest(http.MethodPost, "/api/test-write-explicit", nil)
 		rec2 := httptest.NewRecorder()
 		mw(next2).ServeHTTP(rec2, req2)
-		<-repo.Signal
+
+		select {
+		case <-repo.Signal:
+		case <-time.After(1 * time.Second):
+			t.Fatal("Timeout esperando log no caso 2")
+		}
 	})
 }

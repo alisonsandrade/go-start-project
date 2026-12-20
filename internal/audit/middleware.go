@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/alisonsandrade/go-start-project/internal/auth"
-	baseDomain "github.com/alisonsandrade/go-start-project/internal/domain"
 	"github.com/alisonsandrade/go-start-project/pkg/token"
 	"github.com/google/uuid"
 )
@@ -70,50 +69,43 @@ func Middleware(repo AuditRepository, jwtSecret string) func(http.Handler) http.
 			}
 
 			var userID *uuid.UUID
-			tenantID := uuid.Nil
 
-			// 1. Tenta extrair do context da requisição
 			if claims, ok := r.Context().Value(auth.UserClaimsKey).(*token.CustomClaims); ok && claims != nil {
-				tenantID = claims.TenantID
 				if claims.UserID != uuid.Nil {
 					uid := claims.UserID
 					userID = &uid
 				}
 			}
 
-			// 2. Se não encontrou no context, tenta extrair do cabeçalho Bearer Token
 			if userID == nil {
 				authHeader := r.Header.Get("Authorization")
 				if strings.HasPrefix(authHeader, "Bearer ") {
 					tokenStr := strings.TrimPrefix(authHeader, "Bearer ")
 					if claims, err := token.ValidateToken(tokenStr, jwtSecret); err == nil && claims != nil {
-						tenantID = claims.TenantID
-						uid := claims.UserID
-						userID = &uid
+						if claims.UserID != uuid.Nil {
+							uid := claims.UserID
+							userID = &uid
+						}
 					}
 				}
 			}
 
-			// 3. Caso seja rota de login ou refresh bem-sucedida, o token e o usuário estão no response body
-			if (tenantID == uuid.Nil || userID == nil) && (strings.HasSuffix(path, "/login") || strings.HasSuffix(path, "/refresh")) {
+			if userID == nil && (strings.HasSuffix(path, "/login") || strings.HasSuffix(path, "/refresh")) {
 				var authResp struct {
 					AccessToken string `json:"access_token"`
 					User        struct {
-						ID       uuid.UUID `json:"id"`
-						TenantID uuid.UUID `json:"tenant_id"`
+						ID uuid.UUID `json:"id"`
 					} `json:"user"`
 				}
 
 				if err := json.Unmarshal(rw.body.Bytes(), &authResp); err == nil {
 					if authResp.AccessToken != "" {
 						if claims, err := token.ValidateToken(authResp.AccessToken, jwtSecret); err == nil && claims != nil {
-							tenantID = claims.TenantID
-							uid := claims.UserID
-							userID = &uid
+							if claims.UserID != uuid.Nil {
+								uid := claims.UserID
+								userID = &uid
+							}
 						}
-					}
-					if tenantID == uuid.Nil && authResp.User.TenantID != uuid.Nil {
-						tenantID = authResp.User.TenantID
 					}
 					if userID == nil && authResp.User.ID != uuid.Nil {
 						uid := authResp.User.ID
@@ -122,31 +114,15 @@ func Middleware(repo AuditRepository, jwtSecret string) func(http.Handler) http.
 				}
 			}
 
-			// Se a rota não pertencer a nenhum tenant identificado, não persiste auditoria multi-tenant
-			if tenantID == uuid.Nil {
-				return
-			}
-
 			record := &Log{
-				BaseModelTenant: baseDomain.BaseModelTenant{TenantID: tenantID},
-				UserID:          userID,
-				Action:          r.Method,
-				Resource:        path,
-				IPAddress:       ip,
-				UserAgent:       r.UserAgent(),
-			}
-
-			// Prepara contexto desacoplado com as claims para satisfazer o TenantScope
-			claimsForAudit := &token.CustomClaims{
-				TenantID: tenantID,
-			}
-			if userID != nil {
-				claimsForAudit.UserID = *userID
+				UserID:    userID,
+				Action:    r.Method,
+				Resource:  path,
+				IPAddress: ip,
+				UserAgent: r.UserAgent(),
 			}
 
 			detachedContext := context.WithoutCancel(r.Context())
-			auditCtx := context.WithValue(detachedContext, token.ClaimsContextKey, claimsForAudit)
-			auditCtx = context.WithValue(auditCtx, auth.UserClaimsKey, claimsForAudit)
 
 			go func(ctx context.Context, entry *Log) {
 				timeoutCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
@@ -155,7 +131,7 @@ func Middleware(repo AuditRepository, jwtSecret string) func(http.Handler) http.
 				if err := repo.Create(timeoutCtx, entry); err != nil {
 					log.Printf("[AUDIT ERROR] Falha ao persistir auditoria: %v", err)
 				}
-			}(auditCtx, record)
+			}(detachedContext, record)
 		})
 	}
 }

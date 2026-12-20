@@ -8,7 +8,6 @@ import (
 	baseDomain "github.com/alisonsandrade/go-start-project/internal/domain"
 	rolesDomain "github.com/alisonsandrade/go-start-project/internal/roles/domain"
 	"github.com/alisonsandrade/go-start-project/internal/users/domain"
-	"github.com/alisonsandrade/go-start-project/pkg/token"
 	"github.com/glebarez/sqlite"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -23,20 +22,16 @@ func setupUserTestDB(t *testing.T) *gorm.DB {
 	require.NoError(t, db.Exec(`
 		CREATE TABLE roles (
 			id uuid PRIMARY KEY,
-			tenant_id uuid NOT NULL,
 			name text NOT NULL,
 			description text,
 			is_system numeric NOT NULL DEFAULT false,
 			created_at datetime,
-			updated_at datetime
+			updated_at datetime,
+			deleted_at datetime
 		)
 	`).Error)
 	require.NoError(t, db.AutoMigrate(&domain.User{}))
 	return db
-}
-
-func tenantContext() context.Context {
-	return context.WithValue(context.Background(), token.ClaimsContextKey, &token.CustomClaims{TenantID: token.DefaultTenantID})
 }
 
 func createRepositoryTestUser(t *testing.T, roleID uuid.UUID, name, email string) *domain.User {
@@ -49,8 +44,8 @@ func createRepositoryTestUser(t *testing.T, roleID uuid.UUID, name, email string
 func TestUserRepository_CRUD(t *testing.T) {
 	db := setupUserTestDB(t)
 	repo := NewUserRepository(db)
-	ctx := tenantContext()
-	role := &rolesDomain.RoleEntity{BaseModelTenant: baseDomain.BaseModelTenant{BaseModel: baseDomain.BaseModel{ID: uuid.New()}}, Name: "USER"}
+	ctx := context.Background()
+	role := &rolesDomain.RoleEntity{BaseModel: baseDomain.BaseModel{ID: uuid.New()}, Name: "USER"}
 	require.NoError(t, db.WithContext(ctx).Create(role).Error)
 	user := createRepositoryTestUser(t, role.ID, "Alice Smith", "alice@example.com")
 
@@ -89,56 +84,13 @@ func TestUserRepository_CRUD(t *testing.T) {
 	})
 }
 
-func TestUserRepository_FindGlobalByEmailIsExplicitlyUnscoped(t *testing.T) {
-	db := setupUserTestDB(t)
-	repo := NewUserRepository(db)
-
-	firstTenantID := uuid.New()
-	secondTenantID := uuid.New()
-	firstContext := context.WithValue(context.Background(), token.ClaimsContextKey, &token.CustomClaims{
-		TenantID: firstTenantID,
-	})
-	secondContext := context.WithValue(context.Background(), token.ClaimsContextKey, &token.CustomClaims{
-		TenantID: secondTenantID,
-	})
-
-	firstRole := &rolesDomain.RoleEntity{
-		BaseModelTenant: baseDomain.BaseModelTenant{
-			BaseModel: baseDomain.BaseModel{ID: uuid.New()},
-			TenantID:  firstTenantID,
-		},
-		Name: "USER_FIRST_TENANT",
-	}
-	secondRole := &rolesDomain.RoleEntity{
-		BaseModelTenant: baseDomain.BaseModelTenant{
-			BaseModel: baseDomain.BaseModel{ID: uuid.New()},
-			TenantID:  secondTenantID,
-		},
-		Name: "USER_SECOND_TENANT",
-	}
-	require.NoError(t, db.WithContext(firstContext).Create(firstRole).Error)
-	require.NoError(t, db.WithContext(secondContext).Create(secondRole).Error)
-
-	user := createRepositoryTestUser(t, secondRole.ID, "Second Tenant User", "global@example.com")
-	require.NoError(t, repo.Create(secondContext, user))
-
-	scoped, err := repo.FindByEmail(firstContext, user.Email.String())
-	require.NoError(t, err)
-	require.Nil(t, scoped)
-
-	global, err := repo.FindGlobalByEmail(firstContext, user.Email.String())
-	require.NoError(t, err)
-	require.NotNil(t, global)
-	require.Equal(t, secondTenantID, global.TenantID)
-}
-
 func TestUserRepository_GetDefaultRoleID(t *testing.T) {
 	db := setupUserTestDB(t)
 	roleID := uuid.New()
-	require.NoError(t, db.WithContext(tenantContext()).Create(&rolesDomain.RoleEntity{BaseModelTenant: baseDomain.BaseModelTenant{BaseModel: baseDomain.BaseModel{ID: roleID}}, Name: "USER"}).Error)
+	require.NoError(t, db.WithContext(context.Background()).Create(&rolesDomain.RoleEntity{BaseModel: baseDomain.BaseModel{ID: roleID}, Name: "USER"}).Error)
 	repo := NewUserRepository(db)
 
-	result, err := repo.GetDefaultRoleID(tenantContext())
+	result, err := repo.GetDefaultRoleID(context.Background())
 
 	assert.NoError(t, err)
 	assert.Equal(t, roleID, result)
@@ -147,16 +99,16 @@ func TestUserRepository_GetDefaultRoleID(t *testing.T) {
 func TestUserRepository_List(t *testing.T) {
 	db := setupUserTestDB(t)
 	repo := NewUserRepository(db)
-	role := &rolesDomain.RoleEntity{BaseModelTenant: baseDomain.BaseModelTenant{BaseModel: baseDomain.BaseModel{ID: uuid.New()}}, Name: "USER"}
-	require.NoError(t, db.WithContext(tenantContext()).Create(role).Error)
+	role := &rolesDomain.RoleEntity{BaseModel: baseDomain.BaseModel{ID: uuid.New()}, Name: "USER"}
+	require.NoError(t, db.WithContext(context.Background()).Create(role).Error)
 	first := createRepositoryTestUser(t, role.ID, "First User", "first@example.com")
 	first.CreatedAt = time.Now().UTC().Add(-time.Hour)
 	second := createRepositoryTestUser(t, role.ID, "Second User", "second@example.com")
 	second.CreatedAt = time.Now().UTC()
-	require.NoError(t, repo.Create(tenantContext(), first))
-	require.NoError(t, repo.Create(tenantContext(), second))
+	require.NoError(t, repo.Create(context.Background(), first))
+	require.NoError(t, repo.Create(context.Background(), second))
 
-	users, total, err := repo.List(tenantContext(), 1, 0)
+	users, total, err := repo.List(context.Background(), 1, 0)
 
 	require.NoError(t, err)
 	assert.Equal(t, int64(2), total)
@@ -168,15 +120,15 @@ func TestUserRepository_List(t *testing.T) {
 func TestUserRepository_Delete(t *testing.T) {
 	db := setupUserTestDB(t)
 	repo := NewUserRepository(db)
-	role := &rolesDomain.RoleEntity{BaseModelTenant: baseDomain.BaseModelTenant{BaseModel: baseDomain.BaseModel{ID: uuid.New()}}, Name: "USER"}
-	require.NoError(t, db.WithContext(tenantContext()).Create(role).Error)
+	role := &rolesDomain.RoleEntity{BaseModel: baseDomain.BaseModel{ID: uuid.New()}, Name: "USER"}
+	require.NoError(t, db.WithContext(context.Background()).Create(role).Error)
 	user := createRepositoryTestUser(t, role.ID, "Delete User", "delete@example.com")
-	require.NoError(t, repo.Create(tenantContext(), user))
+	require.NoError(t, repo.Create(context.Background(), user))
 
-	err := repo.Delete(tenantContext(), user.ID)
+	err := repo.Delete(context.Background(), user.ID)
 
 	require.NoError(t, err)
-	found, err := repo.FindByID(tenantContext(), user.ID)
+	found, err := repo.FindByID(context.Background(), user.ID)
 	assert.NoError(t, err)
 	assert.Nil(t, found)
 

@@ -13,6 +13,7 @@ import (
 	"github.com/alisonsandrade/go-start-project/pkg/token"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 )
 
 func TestRequirePermission_Middleware(t *testing.T) {
@@ -81,5 +82,26 @@ func TestRequirePermission_Middleware(t *testing.T) {
 
 		mw(next).ServeHTTP(rr, req)
 		assert.Equal(t, http.StatusOK, rr.Code)
+	})
+
+	t.Run("bypasses permission lookup and forwards (200) when user is super admin", func(t *testing.T) {
+		repo := new(MockRoleRepo)
+		mw := roles.RequirePermission(repo, permRequired)
+
+		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+		})
+		req := httptest.NewRequest(http.MethodGet, "/api/admin", nil)
+		ctx := context.WithValue(req.Context(), auth.UserClaimsKey, &token.CustomClaims{
+			RoleID:       uuid.New(),
+			IsSuperAdmin: true,
+		})
+		req = req.WithContext(ctx)
+		rr := httptest.NewRecorder()
+
+		mw(next).ServeHTTP(rr, req)
+
+		assert.Equal(t, http.StatusOK, rr.Code)
+		repo.AssertNotCalled(t, "RoleHasPermission", mock.Anything, mock.Anything)
 	})
 }

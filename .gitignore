@@ -29,3 +29,5 @@ tmp/coverage.html
 coverage.html
 tmp/
 .aider*
+
+.context/

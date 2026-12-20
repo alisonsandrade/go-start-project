@@ -167,10 +167,8 @@ func (h *RoleHandler) UpdateRole(w http.ResponseWriter, r *http.Request) {
 	}
 
 	role := &domain.RoleEntity{
-		BaseModelTenant: domainBase.BaseModelTenant{
-			BaseModel: domainBase.BaseModel{
-				ID: roleID,
-			},
+		BaseModel: domainBase.BaseModel{
+			ID: roleID,
 		},
 		Name:        req.Name,
 		Description: req.Description,
@@ -300,26 +298,18 @@ func (h *RoleHandler) ReplacePermissions(w http.ResponseWriter, r *http.Request)
 	})
 }
 
-// Routes registers role routes.
+// Routes registers role routes with granular RBAC permissions.
 func (h *RoleHandler) Routes(cfg *config.Config, roleRepo RoleRepository) chi.Router {
 	r := chi.NewRouter()
 
 	r.Use(auth.AuthMiddleware(cfg))
 
-	r.Group(func(admin chi.Router) {
-		admin.Use(
-			RequirePermission(roleRepo, domain.PermissionReadRole),
-		)
-
-		admin.Get("/", h.ListRoles)
-		admin.Get("/{id}", h.GetRoleByID)
-
-		admin.Post("/", h.CreateRole)
-		admin.Put("/{id}", h.UpdateRole)
-		admin.Delete("/{id}", h.DeleteRole)
-
-		admin.Put("/{id}/permissions", h.ReplacePermissions)
-	})
+	r.With(RequirePermission(roleRepo, domain.PermissionReadRole)).Get("/", h.ListRoles)
+	r.With(RequirePermission(roleRepo, domain.PermissionReadRole)).Get("/{id}", h.GetRoleByID)
+	r.With(RequirePermission(roleRepo, domain.PermissionCreateRole)).Post("/", h.CreateRole)
+	r.With(RequirePermission(roleRepo, domain.PermissionUpdateRole)).Put("/{id}", h.UpdateRole)
+	r.With(RequirePermission(roleRepo, domain.PermissionDeleteRole)).Delete("/{id}", h.DeleteRole)
+	r.With(RequirePermission(roleRepo, domain.PermissionAssignRolePermissions)).Put("/{id}/permissions", h.ReplacePermissions)
 
 	return r
 }

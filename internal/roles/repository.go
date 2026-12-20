@@ -6,7 +6,6 @@ import (
 
 	"github.com/alisonsandrade/go-start-project/internal/platform/database"
 	"github.com/alisonsandrade/go-start-project/internal/roles/domain"
-	"github.com/alisonsandrade/go-start-project/pkg/token"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
@@ -52,7 +51,6 @@ func (r *roleRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Rol
 	err := r.db.
 		WithContext(ctx).
 		Preload("Permissions").
-		Scopes(database.TenantScope(ctx)).
 		First(&role, "id = ?", id).Error
 	if err != nil {
 		return nil, err
@@ -70,7 +68,6 @@ func (r *roleRepository) GetByName(ctx context.Context, name string) (*domain.Ro
 	err := r.db.
 		WithContext(ctx).
 		Preload("Permissions").
-		Scopes(database.TenantScope(ctx)).
 		First(&role, "name = ?", name).Error
 	if err != nil {
 		return nil, err
@@ -86,7 +83,6 @@ func (r *roleRepository) List(ctx context.Context, limit, offset int) ([]domain.
 
 	if err := r.db.
 		WithContext(ctx).
-		Scopes(database.TenantScope(ctx)).
 		Model(&domain.RoleEntity{}).
 		Count(&total).Error; err != nil {
 		return nil, 0, err
@@ -94,7 +90,6 @@ func (r *roleRepository) List(ctx context.Context, limit, offset int) ([]domain.
 
 	err := r.db.
 		WithContext(ctx).
-		Scopes(database.TenantScope(ctx)).
 		Preload("Permissions").
 		Order("name ASC").
 		Limit(limit).
@@ -115,7 +110,6 @@ func (r *roleRepository) Update(ctx context.Context, role *domain.RoleEntity) er
 	db := database.ExtractTx(ctx, r.db)
 	return db.
 		WithContext(ctx).
-		Scopes(database.TenantScope(ctx)).
 		Model(role).
 		Select("name", "description").
 		Updates(role).Error
@@ -129,7 +123,6 @@ func (r *roleRepository) Delete(ctx context.Context, id uuid.UUID) error {
 	db := database.ExtractTx(ctx, r.db)
 	return db.
 		WithContext(ctx).
-		Scopes(database.TenantScope(ctx)).
 		Delete(&role, "id = ?", id).Error
 }
 
@@ -142,7 +135,7 @@ func (r *roleRepository) RoleHasPermission(ctx context.Context, roleID uuid.UUID
 		Table("role_permissions AS rp").
 		Joins("JOIN roles r ON r.id = rp.role_id").
 		Joins("JOIN permissions p ON p.id = rp.permission_id").
-		Where("r.tenant_id = ? AND r.id = ? AND p.code = ?", tenantID(ctx), roleID, string(code)).
+		Where("r.id = ? AND p.code = ?", roleID, string(code)).
 		Count(&count).Error
 	if err != nil {
 		return false, err
@@ -161,7 +154,6 @@ func (r *roleRepository) ReplacePermissions(
 
 	if err := r.db.
 		WithContext(ctx).
-		Scopes(database.TenantScope(ctx)).
 		First(&role, "id = ?", roleID).
 		Error; err != nil {
 		return err
@@ -180,14 +172,6 @@ func (r *roleRepository) ReplacePermissions(
 		Model(&role).
 		Association("Permissions").
 		Replace(permissions)
-}
-
-func tenantID(ctx context.Context) uuid.UUID {
-	claims, ok := ctx.Value(token.ClaimsContextKey).(*token.CustomClaims)
-	if !ok || claims == nil {
-		return uuid.Nil
-	}
-	return claims.TenantID
 }
 
 // CountPermissionsByIDs returns how many permissions exist for the provided IDs.

@@ -19,10 +19,6 @@ func (m *mockUserRepository) Update(ctx context.Context, user *domain.User) erro
 	return m.Called(ctx, user).Error(0)
 }
 
-func (m *mockUserRepository) ChangeTenant(ctx context.Context, id, tenantID, roleID uuid.UUID) error {
-	return m.Called(ctx, id, tenantID, roleID).Error(0)
-}
-
 func (m *mockUserRepository) Delete(ctx context.Context, id uuid.UUID) error {
 	return m.Called(ctx, id).Error(0)
 }
@@ -33,14 +29,6 @@ func (m *mockUserRepository) GetDefaultRoleID(ctx context.Context) (uuid.UUID, e
 }
 
 func (m *mockUserRepository) FindByEmail(ctx context.Context, email string) (*domain.User, error) {
-	args := m.Called(ctx, email)
-	if user := args.Get(0); user != nil {
-		return user.(*domain.User), args.Error(1)
-	}
-	return nil, args.Error(1)
-}
-
-func (m *mockUserRepository) FindGlobalByEmail(ctx context.Context, email string) (*domain.User, error) {
 	args := m.Called(ctx, email)
 	if user := args.Get(0); user != nil {
 		return user.(*domain.User), args.Error(1)

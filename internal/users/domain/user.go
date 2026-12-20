@@ -15,19 +15,19 @@ import (
 var validate = validator.New()
 
 type User struct {
-	baseDomain.BaseModelTenant `swaggerignore:"true"`
-	Name                       string                 `gorm:"size:100;not null" json:"name" validate:"required,min=3,max=100"`
-	Email                      pkgDomain.Email        `gorm:"size:150;uniqueIndex;not null" json:"email" swaggertype:"string"`
-	Password                   pkgDomain.Password     `gorm:"not null" json:"-" swaggerignore:"true"`
-	Phone                      string                 `gorm:"size:20" json:"phone" validate:"omitempty,max=20"`
-	RoleID                     uuid.UUID              `gorm:"type:uuid;not null" json:"role_id" format:"uuid" validate:"required"`
-	Role                       rolesDomain.RoleEntity `gorm:"foreignKey:RoleID" json:"role" swaggertype:"object"`
-	AvatarURL                  string                 `gorm:"size:255" json:"avatar_url" validate:"omitempty,url,max=255"`
-	JobTitle                   string                 `gorm:"size:100" json:"job_title" validate:"omitempty,max=100"`
-	Bio                        string                 `gorm:"type:text" json:"bio"`
-	IsActive                   bool                   `gorm:"default:true;not null" json:"is_active"`
-	IsSuperAdmin               bool                   `gorm:"default:false;not null" json:"is_super_admin"`
-	EmailVerified              bool                   `gorm:"default:false;not null" json:"email_verified"`
+	baseDomain.BaseModel `swaggerignore:"true"`
+	Name                 string                 `gorm:"size:100;not null" json:"name" validate:"required,min=3,max=100"`
+	Email                pkgDomain.Email        `gorm:"size:150;uniqueIndex;not null" json:"email" swaggertype:"string"`
+	Password             pkgDomain.Password     `gorm:"not null" json:"-" swaggerignore:"true"`
+	Phone                string                 `gorm:"size:20" json:"phone" validate:"omitempty,max=20"`
+	RoleID               uuid.UUID              `gorm:"type:uuid;not null" json:"role_id" format:"uuid" validate:"required"`
+	Role                 rolesDomain.RoleEntity `gorm:"foreignKey:RoleID" json:"role" swaggertype:"object"`
+	AvatarURL            string                 `gorm:"size:255" json:"avatar_url" validate:"omitempty,url,max=255"`
+	JobTitle             string                 `gorm:"size:100" json:"job_title" validate:"omitempty,max=100"`
+	Bio                  string                 `gorm:"type:text" json:"bio"`
+	IsActive             bool                   `gorm:"default:true;not null" json:"is_active"`
+	IsSuperAdmin         bool                   `gorm:"default:false;not null" json:"is_super_admin"`
+	EmailVerified        bool                   `gorm:"default:false;not null" json:"email_verified"`
 }
 
 // NewUser creates a new user instance with the provided details.
@@ -62,7 +62,7 @@ func (u *User) Validate() error {
 }
 
 func (u *User) BeforeCreate(tx *gorm.DB) (err error) {
-	return u.BaseModelTenant.BeforeCreate(tx)
+	return u.BaseModel.BeforeCreate(tx)
 }
 
 // BeforeSave hook Gorm that is called before create or update user.

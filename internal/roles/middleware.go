@@ -24,6 +24,11 @@ func RequirePermission(
 				return
 			}
 
+			if claims.IsSuperAdmin {
+				next.ServeHTTP(w, r)
+				return
+			}
+
 			hasPermission, err := roleRepo.RoleHasPermission(r.Context(), claims.RoleID, permission)
 			if err != nil {
 				platform.ErrorWithCodeJSON(w, http.StatusInternalServerError, platform.CodeInternalError, "Erro ao verificar a permissão")
@@ -31,7 +36,7 @@ func RequirePermission(
 			}
 
 			if !hasPermission {
-				platform.ErrorWithCodeJSON(w, 401, platform.CodeUnauthorized, "Permissão insuficiente")
+				platform.ErrorWithCodeJSON(w, http.StatusForbidden, platform.CodeForbidden, "Permissão insuficiente")
 				return
 			}
 

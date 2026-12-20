@@ -16,11 +16,11 @@ type Permission struct {
 
 // RoleEntity represents a role (a named set of permissions) persisted in the database
 type RoleEntity struct {
-	domain.BaseModelTenant `swaggerignore:"true"`
-	Name                   string       `gorm:"size:50;uniqueIndex;not null" json:"name"`
-	Description            string       `gorm:"size:255" json:"description"`
-	IsSystem               bool         `gorm:"not null;default:false" json:"is_system"`
-	Permissions            []Permission `gorm:"many2many:role_permissions;joinForeignKey:RoleID;joinReferences:PermissionID" json:"permissions"`
+	domain.BaseModel `swaggerignore:"true"`
+	Name             string       `gorm:"size:50;uniqueIndex;not null" json:"name"`
+	Description      string       `gorm:"size:255" json:"description"`
+	IsSystem         bool         `gorm:"not null;default:false" json:"is_system"`
+	Permissions      []Permission `gorm:"many2many:role_permissions;joinForeignKey:RoleID;joinReferences:PermissionID" json:"permissions"`
 }
 
 func (RoleEntity) TableName() string {
@@ -53,7 +53,4 @@ const (
 
 	// Permission assignment
 	PermissionAssignRolePermissions PermissionCode = "role:assign-permissions"
-
-	// Tenant permissions
-	PermissionManageTenant PermissionCode = "tenant:manage"
 )

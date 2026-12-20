@@ -46,15 +46,6 @@ type AdminUpdateUserRequest struct {
 	IsActive *bool      `json:"is_active,omitempty"`
 }
 
-type ChangeUserTenantRequest struct {
-	TenantID uuid.UUID `json:"tenant_id" validate:"required,uuid"`
-	RoleID   uuid.UUID `json:"role_id" validate:"required,uuid"`
-}
-
-func (r ChangeUserTenantRequest) Validate() error {
-	return validate.Struct(r)
-}
-
 type UserResponse struct {
 	ID     uuid.UUID `json:"id"`
 	Name   string    `json:"name"`

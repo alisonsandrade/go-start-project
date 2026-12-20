@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"strings"
 
 	"github.com/alisonsandrade/go-start-project/internal/auth"
 	"github.com/alisonsandrade/go-start-project/internal/config"
@@ -19,7 +18,6 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-playground/validator/v10"
 	"github.com/google/uuid"
-	"gorm.io/gorm"
 )
 
 type UserHandler struct {
@@ -262,7 +260,7 @@ func (h *UserHandler) GetUserByID(w http.ResponseWriter, r *http.Request) {
 // @Accept       json
 // @Produce      json
 // @Param        id path string true "User ID"
-// @Param        payload body domain.UpdateUserRequest true "Fields for udpate"
+// @Param        payload body domain.AdminUpdateUserRequest true "Fields for update"
 // @Success      200  {object}  domain.User
 // @Failure      400  {object}  platform.ErrorResponse
 // @Failure      401  {object}  platform.ErrorResponse
@@ -277,7 +275,7 @@ func (h *UserHandler) UpdateUserAsAdmin(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	var dto domain.UpdateUserRequest
+	var dto domain.AdminUpdateUserRequest
 	if err := json.NewDecoder(r.Body).Decode(&dto); err != nil {
 		platform.ErrorWithCodeJSON(w, http.StatusBadRequest, platform.CodeInvalidRequestBody, "Corpo da requisição inválido")
 		return
@@ -288,13 +286,12 @@ func (h *UserHandler) UpdateUserAsAdmin(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	user, err := h.userService.UpdateUser(r.Context(), userUUID, dto)
-	if err != nil {
+	if err := h.userService.UpdateUserAsAdmin(r.Context(), userUUID, dto); err != nil {
 		switch {
 		case errors.Is(err, ErrUserNotFound):
 			platform.ErrorWithCodeJSON(w, http.StatusNotFound, platform.CodeUserNotFound, err.Error())
-		case errors.Is(err, ErrForbidden):
-			platform.ErrorWithCodeJSON(w, http.StatusForbidden, platform.CodeForbidden, "Acesso restrito para administradores")
+		case errors.Is(err, ErrEmailAlreadyExists):
+			platform.ErrorWithCodeJSON(w, http.StatusConflict, platform.CodeEmailAlreadyExists, err.Error())
 		case errors.Is(err, ErrInvalidRole):
 			platform.ErrorWithCodeJSON(w, http.StatusBadRequest, platform.CodeInvalidRole, err.Error())
 		case errors.Is(err, pkgDomain.ErrInvalidEmail):
@@ -305,7 +302,9 @@ func (h *UserHandler) UpdateUserAsAdmin(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	platform.JSON(w, http.StatusOK, user)
+	platform.JSON(w, http.StatusOK, platform.MessageResponse{
+		Message: "Usuário atualizado com sucesso",
+	})
 }
 
 // SoftDeleteUserAsAdmin deactivate logical the accounts user by ID.
@@ -344,85 +343,28 @@ func (h *UserHandler) SoftDeleteUserAsAdmin(w http.ResponseWriter, r *http.Reque
 	})
 }
 
-// ChangeUserTenant moves a user to another tenant and assigns a role there.
-// @Summary      Alterar tenant do usuário
-// @Description  Move um usuário para outro tenant e aplica uma role pertencente ao destino.
-// @Tags         Admin
-// @Security     BearerAuth
-// @Accept       json
-// @Produce      json
-// @Param        id path string true "User ID"
-// @Param        payload body domain.ChangeUserTenantRequest true "Tenant e role de destino"
-// @Success      204
-// @Failure      400 {object} platform.ErrorResponse
-// @Failure      401 {object} platform.ErrorResponse
-// @Failure      403 {object} platform.ErrorResponse
-// @Failure      404 {object} platform.ErrorResponse
-// @Router       /api/users/{id}/tenant [patch]
-func (h *UserHandler) ChangeUserTenant(w http.ResponseWriter, r *http.Request) {
-	id, err := uuid.Parse(chi.URLParam(r, "id"))
-	if err != nil {
-		platform.ErrorWithCodeJSON(w, http.StatusBadRequest, platform.CodeInvalidUUID, "id do usuário inválido")
-		return
-	}
-
-	var dto domain.ChangeUserTenantRequest
-	if err := json.NewDecoder(r.Body).Decode(&dto); err != nil {
-		platform.ErrorWithCodeJSON(w, http.StatusBadRequest, platform.CodeInvalidRequestBody, "corpo da requisição inválido")
-		return
-	}
-
-	if err := dto.Validate(); err != nil {
-		platform.ValidationErrorJSON(w, err)
-		return
-	}
-
-	if err := h.userService.ChangeUserTenant(r.Context(), id, dto); err != nil {
-		switch {
-		case errors.Is(err, ErrUserNotFound), errors.Is(err, gorm.ErrRecordNotFound):
-			platform.ErrorWithCodeJSON(w, http.StatusNotFound, platform.CodeNotFound, "usuário, tenant ou role não encontrado")
-		case strings.Contains(err.Error(), "já pertence"):
-			platform.ErrorWithCodeJSON(w, http.StatusBadRequest, platform.CodeBadRequest, err.Error())
-		default:
-			platform.ErrorWithCodeJSON(w, http.StatusInternalServerError, platform.CodeInternalError, "falha ao alterar tenant do usuário")
-		}
-		return
-	}
-
-	w.WriteHeader(http.StatusNoContent)
-}
-
 /**************************************************************************************************
 *										handler's routers user
 **************************************************************************************************/
 
-// Routes das rotas do Users
+// Routes registers user routes with self-service endpoints and granular RBAC permissions.
 func (h *UserHandler) Routes(cfg *config.Config, roleRepo roles.RoleRepository) chi.Router {
 	r := chi.NewRouter()
 
-	// Protege todas as rotas da função com a exigência de token
+	// Protege todas as rotas com a exigência de token JWT válido
 	r.Use(auth.AuthMiddleware(cfg))
 
-	r.Post("/", h.CreateUser)
+	// Rotas de autoatendimento (próprio usuário autenticado)
 	r.Get("/me", h.GetUser)
 	r.Put("/me", h.UpdateUser)
 	r.Delete("/me", h.DeleteUser)
 
-	// Permission-gated subgroup. Module RBAC (ADMIN)
-	r.Group(func(admin chi.Router) {
-		admin.Use(roles.RequirePermission(
-			roleRepo,
-			rolesDomain.PermissionListUsers,
-		))
-		admin.Get("/{id}", h.GetUserByID)
-		admin.Put("/{id}", h.UpdateUserAsAdmin)
-		admin.Delete("/{id}", h.SoftDeleteUserAsAdmin)
-		admin.Get("/", h.ListUsers)
-		admin.Group(func(superAdmin chi.Router) {
-			superAdmin.Use(auth.RequireSuperAdmin())
-			superAdmin.Patch("/{id}/tenant", h.ChangeUserTenant)
-		})
-	})
+	// Rotas administrativas protegidas por permissões granulares
+	r.With(roles.RequirePermission(roleRepo, rolesDomain.PermissionListUsers)).Get("/", h.ListUsers)
+	r.With(roles.RequirePermission(roleRepo, rolesDomain.PermissionCreateUser)).Post("/", h.CreateUser)
+	r.With(roles.RequirePermission(roleRepo, rolesDomain.PermissionReadUser)).Get("/{id}", h.GetUserByID)
+	r.With(roles.RequirePermission(roleRepo, rolesDomain.PermissionUpdateUser)).Put("/{id}", h.UpdateUserAsAdmin)
+	r.With(roles.RequirePermission(roleRepo, rolesDomain.PermissionDeleteUser)).Delete("/{id}", h.SoftDeleteUserAsAdmin)
 
 	return r
 }

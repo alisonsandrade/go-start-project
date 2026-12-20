@@ -6,7 +6,6 @@ import (
 
 	"github.com/alisonsandrade/go-start-project/internal/roles"
 	"github.com/alisonsandrade/go-start-project/internal/roles/domain"
-	"github.com/alisonsandrade/go-start-project/pkg/token"
 	"github.com/glebarez/sqlite"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -22,7 +21,6 @@ func setupRolesTestDB(t *testing.T) *gorm.DB {
 	err = db.Exec(`
 		CREATE TABLE roles (
 			id TEXT PRIMARY KEY,
-			tenant_id TEXT NOT NULL,
 			name TEXT NOT NULL UNIQUE,
 			description TEXT,
 			is_system BOOLEAN DEFAULT FALSE,
@@ -41,7 +39,6 @@ func setupRolesTestDB(t *testing.T) *gorm.DB {
 		CREATE TABLE role_permissions (
 			role_id TEXT NOT NULL,
 			permission_id TEXT NOT NULL,
-			tenant_id TEXT,
 			PRIMARY KEY (role_id, permission_id)
 		);
 	`).Error
@@ -53,7 +50,7 @@ func setupRolesTestDB(t *testing.T) *gorm.DB {
 func TestRoleRepository_Integration(t *testing.T) {
 	db := setupRolesTestDB(t)
 	repo := roles.NewRoleRepository(db)
-	ctx := context.WithValue(context.Background(), token.ClaimsContextKey, &token.CustomClaims{TenantID: token.DefaultTenantID})
+	ctx := context.Background()
 
 	roleID := uuid.New()
 	role := &domain.RoleEntity{}

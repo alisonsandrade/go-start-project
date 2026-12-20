@@ -8,7 +8,6 @@
 # (Esses valores podem ser sobrescritos manualmente ou atualizados)
 @authToken = {{login.response.body.access_token}}
 @refreshToken = {{login.response.body.refresh_token}}
-@tenantId = 00000000-0000-0000-0000-000000000000
 @roleId = 00000000-0000-0000-0000-000000000000
 @userId = 00000000-0000-0000-0000-000000000000
 
@@ -155,7 +154,7 @@ Authorization: Bearer {{authToken}}
 }
 
 ### Atualização administrativa de usuário (Admin)
-PATCH {{baseUrl}}/users/{{userId}}
+PUT {{baseUrl}}/users/{{userId}}
 Content-Type: {{contentType}}
 Authorization: Bearer {{authToken}}
 
@@ -164,16 +163,6 @@ Authorization: Bearer {{authToken}}
   "email": "joao.atualizado@exemplo.com",
   "role_id": "{{roleId}}",
   "is_active": true
-}
-
-### Trocar usuário de Tenant
-POST {{baseUrl}}/users/{{userId}}/change-tenant
-Content-Type: {{contentType}}
-Authorization: Bearer {{authToken}}
-
-{
-  "tenant_id": "{{tenantId}}",
-  "role_id": "{{roleId}}"
 }
 
 ### Deletar usuário por ID
@@ -234,58 +223,5 @@ Authorization: Bearer {{authToken}}
 
 ### Excluir perfil por ID
 DELETE {{baseUrl}}/roles/{{roleId}}
-Content-Type: {{contentType}}
-Authorization: Bearer {{authToken}}
-
-### ====================================================================
-### 5. TENANTS / ORGANIZAÇÕES (/tenants)
-### ====================================================================
-
-### Listar tenants paginados
-GET {{baseUrl}}/tenants?page=1&limit=10
-Content-Type: {{contentType}}
-Authorization: Bearer {{authToken}}
-
-### Obter tenant por ID
-GET {{baseUrl}}/tenants/{{tenantId}}
-Content-Type: {{contentType}}
-Authorization: Bearer {{authToken}}
-
-### Criar novo tenant
-POST {{baseUrl}}/tenants
-Content-Type: {{contentType}}
-Authorization: Bearer {{authToken}}
-
-{
-  "name": "Empresa XPTO Ltda",
-  "document": "12345678000199",
-  "settings": {
-    "theme": "dark",
-    "features": {
-      "audit_logs": true,
-      "notifications": true
-    }
-  }
-}
-
-### Atualizar informações do tenant
-PUT {{baseUrl}}/tenants/{{tenantId}}
-Content-Type: {{contentType}}
-Authorization: Bearer {{authToken}}
-
-{
-  "name": "Empresa XPTO Brasil Ltda",
-  "document": "12345678000199",
-  "settings": {
-    "theme": "light",
-    "features": {
-      "audit_logs": true,
-      "notifications": false
-    }
-  }
-}
-
-### Deletar tenant por ID
-DELETE {{baseUrl}}/tenants/{{tenantId}}
 Content-Type: {{contentType}}
 Authorization: Bearer {{authToken}}

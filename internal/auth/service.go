@@ -3,6 +3,7 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"log"
 	"strconv"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"github.com/alisonsandrade/go-start-project/pkg/mailer"
 	"github.com/alisonsandrade/go-start-project/pkg/token"
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 type AuthService interface {
@@ -54,8 +56,8 @@ func NewAuthService(
 
 // Register creates a new user. Public registration always assigns RoleUser.
 func (s *authService) Register(ctx context.Context, dto domain.RegisterRequest) (*domain.AuthResponseDTO, error) {
-	existingUser, err := s.userRepo.FindGlobalByEmail(ctx, dto.Email)
-	if err != nil {
+	existingUser, err := s.userRepo.FindByEmail(ctx, dto.Email)
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, err
 	}
 	if existingUser != nil {
@@ -106,7 +108,7 @@ func (s *authService) Login(ctx context.Context, dto domain.LoginRequest) (*doma
 		return nil, ErrInvalidCredentials
 	}
 
-	user, err := s.userRepo.FindGlobalByEmail(ctx, email.String())
+	user, err := s.userRepo.FindByEmail(ctx, email.String())
 	if err != nil || user == nil {
 		return nil, ErrInvalidCredentials
 	}
@@ -134,19 +136,14 @@ func (s *authService) RefreshSession(ctx context.Context, refreshToken string) (
 		return nil, ErrInvalidRefreshToken
 	}
 
-	userCtx, err := contextForTenant(ctx, rt.UserID, rt.TenantID)
-	if err != nil {
-		return nil, ErrInvalidRefreshToken
-	}
-
 	if time.Now().After(rt.ExpiresAt) {
-		if err := s.tokenRepo.Delete(userCtx, refreshToken); err != nil {
+		if err := s.tokenRepo.Delete(ctx, refreshToken); err != nil {
 			return nil, err
 		}
 		return nil, ErrInvalidRefreshToken
 	}
 
-	user, err := s.userRepo.FindByID(userCtx, rt.UserID)
+	user, err := s.userRepo.FindByID(ctx, rt.UserID)
 	if err != nil || user == nil {
 		return nil, ErrInvalidRefreshToken
 	}
@@ -172,7 +169,6 @@ func (s *authService) RefreshSession(ctx context.Context, refreshToken string) (
 		s.cfg.JWTSecret,
 		expHours,
 		user.IsSuperAdmin,
-		user.TenantID,
 	)
 	if err != nil {
 		return nil, err
@@ -184,10 +180,7 @@ func (s *authService) RefreshSession(ctx context.Context, refreshToken string) (
 	}
 
 	newRT := &domain.RefreshToken{
-		BaseModelTenant: baseDomain.BaseModelTenant{
-			BaseModel: baseDomain.BaseModel{ID: uuid.New()},
-			TenantID:  user.TenantID,
-		},
+		BaseModel: baseDomain.BaseModel{ID: uuid.New()},
 		UserID:    user.ID,
 		Token:     newRefreshTokenStr,
 		ExpiresAt: time.Now().Add(time.Hour * 24 * 7),
@@ -201,11 +194,11 @@ func (s *authService) RefreshSession(ctx context.Context, refreshToken string) (
 	}
 
 	if s.tm != nil {
-		if err := s.tm.DoInTx(userCtx, rotateFn); err != nil {
+		if err := s.tm.DoInTx(ctx, rotateFn); err != nil {
 			return nil, err
 		}
 	} else {
-		if err := rotateFn(userCtx); err != nil {
+		if err := rotateFn(ctx); err != nil {
 			return nil, err
 		}
 	}
@@ -236,7 +229,6 @@ func (s *authService) generateAuthResponse(ctx context.Context, user *usersDomai
 		s.cfg.JWTSecret,
 		expHours,
 		user.IsSuperAdmin,
-		user.TenantID,
 	)
 	if err != nil {
 		return nil, err
@@ -248,21 +240,13 @@ func (s *authService) generateAuthResponse(ctx context.Context, user *usersDomai
 	}
 
 	rt := &domain.RefreshToken{
-		BaseModelTenant: baseDomain.BaseModelTenant{
-			BaseModel: baseDomain.BaseModel{ID: uuid.New()},
-			TenantID:  user.TenantID,
-		},
+		BaseModel: baseDomain.BaseModel{ID: uuid.New()},
 		UserID:    user.ID,
 		Token:     refreshTokenStr,
 		ExpiresAt: time.Now().Add(time.Hour * 24 * 7),
 	}
 
-	tokenCtx, err := contextForTenant(ctx, user.ID, user.TenantID)
-	if err != nil {
-		return nil, err
-	}
-
-	if err := s.tokenRepo.Create(tokenCtx, rt); err != nil {
+	if err := s.tokenRepo.Create(ctx, rt); err != nil {
 		return nil, err
 	}
 
@@ -275,7 +259,7 @@ func (s *authService) generateAuthResponse(ctx context.Context, user *usersDomai
 
 // ForgotPassword return a code for user authenticated again on system
 func (s *authService) ForgotPassword(ctx context.Context, email string) error {
-	user, err := s.userRepo.FindGlobalByEmail(ctx, email)
+	user, err := s.userRepo.FindByEmail(ctx, email)
 	if err != nil || user == nil {
 		return nil
 	}
@@ -286,21 +270,13 @@ func (s *authService) ForgotPassword(ctx context.Context, email string) error {
 	}
 
 	resetToken := &domain.RefreshToken{
-		BaseModelTenant: baseDomain.BaseModelTenant{
-			BaseModel: baseDomain.BaseModel{ID: uuid.New()},
-			TenantID:  user.TenantID,
-		},
+		BaseModel: baseDomain.BaseModel{ID: uuid.New()},
 		UserID:    user.ID,
 		Token:     rawToken,
 		ExpiresAt: time.Now().UTC().Add(15 * time.Minute),
 	}
 
-	tokenCtx, err := contextForTenant(ctx, user.ID, user.TenantID)
-	if err != nil {
-		return err
-	}
-
-	if err := s.tokenRepo.Create(tokenCtx, resetToken); err != nil {
+	if err := s.tokenRepo.Create(ctx, resetToken); err != nil {
 		return err
 	}
 
@@ -318,13 +294,8 @@ func (s *authService) ResetPassword(ctx context.Context, rawToken string, rawNew
 		return ErrResetTokenInvalid
 	}
 
-	txCtxScoped, err := contextForTenant(ctx, resetToken.UserID, resetToken.TenantID)
-	if err != nil {
-		return ErrResetTokenInvalid
-	}
-
 	if time.Now().UTC().After(resetToken.ExpiresAt) {
-		if err := s.tokenRepo.Delete(txCtxScoped, rawToken); err != nil {
+		if err := s.tokenRepo.Delete(ctx, rawToken); err != nil {
 			return err
 		}
 		return ErrResetTokenExpired
@@ -335,7 +306,7 @@ func (s *authService) ResetPassword(ctx context.Context, rawToken string, rawNew
 		return err
 	}
 
-	user, err := s.userRepo.FindByID(txCtxScoped, resetToken.UserID)
+	user, err := s.userRepo.FindByID(ctx, resetToken.UserID)
 	if err != nil || user == nil {
 		return ErrResetTokenInvalid
 	}
@@ -353,11 +324,11 @@ func (s *authService) ResetPassword(ctx context.Context, rawToken string, rawNew
 	}
 
 	if s.tm != nil {
-		if err := s.tm.DoInTx(txCtxScoped, resetFn); err != nil {
+		if err := s.tm.DoInTx(ctx, resetFn); err != nil {
 			return err
 		}
 	} else {
-		if err := resetFn(txCtxScoped); err != nil {
+		if err := resetFn(ctx); err != nil {
 			return err
 		}
 	}
@@ -365,6 +336,7 @@ func (s *authService) ResetPassword(ctx context.Context, rawToken string, rawNew
 	return nil
 }
 
+// ChangePassword updates the user's password after validating the current password and revokes all active sessions.
 func (s *authService) ChangePassword(ctx context.Context, userID uuid.UUID, dto domain.ChangePasswordDTO) error {
 	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil || user == nil {
@@ -386,13 +358,4 @@ func (s *authService) ChangePassword(ctx context.Context, userID uuid.UUID, dto 
 	}
 
 	return s.tokenRepo.DeleteByUserID(ctx, userID)
-}
-
-func contextForTenant(ctx context.Context, userID, tenantID uuid.UUID) (context.Context, error) {
-	claims := &token.CustomClaims{
-		UserID:   userID,
-		TenantID: tenantID,
-	}
-	ctx = context.WithValue(ctx, token.ClaimsContextKey, claims)
-	return database.WithTenant(ctx, tenantID)
 }

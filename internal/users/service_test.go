@@ -6,12 +6,10 @@ import (
 	"testing"
 
 	baseDomain "github.com/alisonsandrade/go-start-project/internal/domain"
-	"github.com/alisonsandrade/go-start-project/internal/platform/database"
 	rolesDomain "github.com/alisonsandrade/go-start-project/internal/roles/domain"
 	"github.com/alisonsandrade/go-start-project/internal/users/domain"
 	pkgDomain "github.com/alisonsandrade/go-start-project/pkg/domain"
 	"github.com/alisonsandrade/go-start-project/pkg/pagination"
-	"github.com/alisonsandrade/go-start-project/pkg/token"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -133,8 +131,8 @@ func TestUserService_ListUsers(t *testing.T) {
 	ctx := context.Background()
 	params := pagination.Params{Page: 2, Limit: 2}
 	users := []domain.User{
-		{BaseModelTenant: baseDomain.BaseModelTenant{BaseModel: baseDomain.BaseModel{ID: uuid.New()}}, Name: "Alice"},
-		{BaseModelTenant: baseDomain.BaseModelTenant{BaseModel: baseDomain.BaseModel{ID: uuid.New()}}, Name: "Bob"},
+		{BaseModel: baseDomain.BaseModel{ID: uuid.New()}, Name: "Alice"},
+		{BaseModel: baseDomain.BaseModel{ID: uuid.New()}, Name: "Bob"},
 	}
 	repo := new(mockUserRepository)
 	repo.On("List", ctx, params.Limit, params.Offset()).Return(users, int64(5), nil).Once()
@@ -151,7 +149,7 @@ func TestUserService_ListUsers(t *testing.T) {
 func TestUserService_CreateUserAsAdmin(t *testing.T) {
 	ctx := context.Background()
 	roleID := uuid.New()
-	role := &rolesDomain.RoleEntity{BaseModelTenant: baseDomain.BaseModelTenant{BaseModel: baseDomain.BaseModel{ID: roleID}}, Name: "EDITOR"}
+	role := &rolesDomain.RoleEntity{BaseModel: baseDomain.BaseModel{ID: roleID}, Name: "EDITOR"}
 
 	t.Run("creates a user with a valid role and email", func(t *testing.T) {
 		repo := new(mockUserRepository)
@@ -220,56 +218,40 @@ func TestUserService_UpdateUserAsAdmin(t *testing.T) {
 	assert.False(t, user.IsActive)
 }
 
-func TestUserService_ChangeUserTenant(t *testing.T) {
-	ctx := context.WithValue(context.Background(), token.ClaimsContextKey, &token.CustomClaims{
-		TenantID: token.DefaultTenantID, IsSuperAdmin: true,
-	})
-	ctx, err := database.WithAllTenants(ctx)
-	require.NoError(t, err)
+func TestUserService_UpdateUserAsAdmin_ValidatesGlobalEmailAndRole(t *testing.T) {
+	ctx := context.Background()
 	userID := uuid.New()
-	tenantID := uuid.New()
-	roleID := uuid.New()
+	user := newServiceTestUser(t, uuid.New())
+	newEmail := "updated@example.com"
+	newRoleID := uuid.New()
 
-	t.Run("runs role lookup in a transaction", func(t *testing.T) {
+	t.Run("rejects a duplicate global email", func(t *testing.T) {
 		repo := new(mockUserRepository)
-		roleRepo := new(mockRoleRepository)
-		txManager := new(mockTxManager)
-		role := &rolesDomain.RoleEntity{
-			BaseModelTenant: baseDomain.BaseModelTenant{
-				BaseModel: baseDomain.BaseModel{ID: roleID},
-			},
-			Name: "EDITOR",
-		}
-		repo.On("FindByID", ctx, userID).Return(newServiceTestUser(t, roleID), nil).Once()
-		repo.On("Update", mock.Anything, mock.AnythingOfType("*domain.User")).Return(nil).Once()
-		roleRepo.On("GetByID", ctx, roleID).Return(role, nil).Once()
+		repo.On("FindByID", ctx, userID).Return(user, nil).Once()
+		repo.On("FindByEmail", ctx, newEmail).Return(newServiceTestUser(t, uuid.New()), nil).Once()
 
-		err := NewUserService(repo, roleRepo, txManager).ChangeUserTenant(ctx, userID, domain.ChangeUserTenantRequest{
-			TenantID: tenantID,
-			RoleID:   roleID,
-		})
+		err := newTestUserService(repo, new(mockRoleRepository)).UpdateUserAsAdmin(
+			ctx,
+			userID,
+			domain.AdminUpdateUserRequest{Email: &newEmail},
+		)
 
-		require.NoError(t, err)
-		assert.True(t, txManager.called)
-		repo.AssertExpectations(t)
-		roleRepo.AssertExpectations(t)
+		assert.ErrorIs(t, err, ErrEmailAlreadyExists)
 	})
 
-	t.Run("propagates role lookup errors from the transaction", func(t *testing.T) {
+	t.Run("rejects a nonexistent role", func(t *testing.T) {
 		repo := new(mockUserRepository)
 		roleRepo := new(mockRoleRepository)
-		txManager := new(mockTxManager)
-		roleRepo.On("GetByID", ctx, roleID).Return(nil, errors.New("role lookup failed")).Once()
+		repo.On("FindByID", ctx, userID).Return(user, nil).Once()
+		roleRepo.On("GetByID", ctx, newRoleID).Return(nil, gorm.ErrRecordNotFound).Once()
 
-		err := NewUserService(repo, roleRepo, txManager).ChangeUserTenant(ctx, userID, domain.ChangeUserTenantRequest{
-			TenantID: tenantID,
-			RoleID:   roleID,
-		})
+		err := newTestUserService(repo, roleRepo).UpdateUserAsAdmin(
+			ctx,
+			userID,
+			domain.AdminUpdateUserRequest{RoleID: &newRoleID},
+		)
 
-		assert.ErrorContains(t, err, "role lookup failed")
-		assert.True(t, txManager.called)
-		repo.AssertExpectations(t)
-		roleRepo.AssertExpectations(t)
+		assert.ErrorIs(t, err, ErrInvalidRole)
 	})
 }
 
@@ -277,6 +259,7 @@ func TestUserService_SoftDeleteUserAsAdmin(t *testing.T) {
 	ctx := context.Background()
 	userID := uuid.New()
 	repo := new(mockUserRepository)
+	repo.On("FindByID", ctx, userID).Return(newServiceTestUser(t, uuid.New()), nil).Once()
 	repo.On("Delete", ctx, userID).Return(nil).Once()
 
 	err := newTestUserService(repo, new(mockRoleRepository)).SoftDeleteUserAsAdmin(ctx, userID)
@@ -284,9 +267,20 @@ func TestUserService_SoftDeleteUserAsAdmin(t *testing.T) {
 	assert.NoError(t, err)
 }
 
+func TestUserService_SoftDeleteUserAsAdminReturnsNotFound(t *testing.T) {
+	repo := new(mockUserRepository)
+	userID := uuid.New()
+	repo.On("FindByID", mock.Anything, userID).Return(nil, nil).Once()
+
+	err := newTestUserService(repo, new(mockRoleRepository)).SoftDeleteUserAsAdmin(context.Background(), userID)
+
+	assert.ErrorIs(t, err, ErrUserNotFound)
+	repo.AssertNotCalled(t, "Delete", mock.Anything, mock.Anything)
+}
+
 func TestUserService_SeedDefaultSuperAdmin(t *testing.T) {
 	ctx := context.Background()
-	role := &rolesDomain.RoleEntity{BaseModelTenant: baseDomain.BaseModelTenant{BaseModel: baseDomain.BaseModel{ID: uuid.New()}}, Name: "ADMIN"}
+	role := &rolesDomain.RoleEntity{BaseModel: baseDomain.BaseModel{ID: uuid.New()}, Name: "ADMIN"}
 
 	t.Run("creates the default admin", func(t *testing.T) {
 		repo := new(mockUserRepository)
