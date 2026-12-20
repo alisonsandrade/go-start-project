@@ -102,3 +102,7 @@ migrate-force: ## Forca uma versao (destrava migration suja). Uso: make migrate-
 # ---- Docs --------------------------------------------------------------------
 swag: ## Regenera a documentacao Swagger
 	go run github.com/swaggo/swag/cmd/swag@latest init -g $(MAIN_PATH)/main.go
+
+# ---- Seed --------------------------------------------------------------------
+seed: ## Popula o banco com dados de teste
+	go run ./cmd/seed/main.go
