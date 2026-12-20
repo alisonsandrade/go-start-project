@@ -7,6 +7,7 @@ import (
 
 	"github.com/alisonsandrade/go-start-project/internal/platform/database"
 	"github.com/alisonsandrade/go-start-project/internal/roles"
+	rolesDomain "github.com/alisonsandrade/go-start-project/internal/roles/domain"
 	"github.com/alisonsandrade/go-start-project/internal/users/domain"
 	pkgDomain "github.com/alisonsandrade/go-start-project/pkg/domain"
 	"github.com/alisonsandrade/go-start-project/pkg/pagination"
@@ -228,6 +229,7 @@ func (s *userService) UpdateUserAsAdmin(ctx context.Context, id uuid.UUID, dto d
 			return err
 		}
 		user.RoleID = *dto.RoleID
+		user.Role = rolesDomain.RoleEntity{} // evita que o GORM sobrescreva role_id com a role antiga carregada pelo Preload
 	}
 
 	if dto.IsActive != nil {

@@ -10,6 +10,7 @@ import (
 	"github.com/alisonsandrade/go-start-project/internal/users/domain"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type UserRepository interface {
@@ -37,7 +38,9 @@ func (r *userRepository) Create(ctx context.Context, user *domain.User) error {
 
 func (r *userRepository) Update(ctx context.Context, user *domain.User) error {
 	db := database.ExtractTx(ctx, r.db)
-	return db.WithContext(ctx).Save(user).Error
+	return db.WithContext(ctx).
+		Omit(clause.Associations).
+		Save(user).Error
 }
 
 func (r *userRepository) Delete(ctx context.Context, id uuid.UUID) error {

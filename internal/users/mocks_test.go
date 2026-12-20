@@ -60,6 +60,11 @@ func (m *mockRoleRepository) RoleHasPermission(ctx context.Context, roleID uuid.
 	return args.Bool(0), args.Error(1)
 }
 
+func (m *mockRoleRepository) UserHasPermission(ctx context.Context, userID uuid.UUID, code rolesDomain.PermissionCode) (bool, error) {
+	args := m.Called(ctx, userID, code)
+	return args.Bool(0), args.Error(1)
+}
+
 func (m *mockRoleRepository) Create(ctx context.Context, role *rolesDomain.RoleEntity) error {
 	return m.Called(ctx, role).Error(0)
 }
@@ -111,6 +116,7 @@ var _ rolesDomainRepository = (*mockRoleRepository)(nil)
 
 type rolesDomainRepository interface {
 	RoleHasPermission(context.Context, uuid.UUID, rolesDomain.PermissionCode) (bool, error)
+	UserHasPermission(context.Context, uuid.UUID, rolesDomain.PermissionCode) (bool, error)
 	Create(context.Context, *rolesDomain.RoleEntity) error
 	GetByID(context.Context, uuid.UUID) (*rolesDomain.RoleEntity, error)
 	GetByName(context.Context, string) (*rolesDomain.RoleEntity, error)
