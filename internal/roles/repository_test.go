@@ -41,6 +41,12 @@ func setupRolesTestDB(t *testing.T) *gorm.DB {
 			permission_id TEXT NOT NULL,
 			PRIMARY KEY (role_id, permission_id)
 		);
+		CREATE TABLE users (
+			id TEXT PRIMARY KEY,
+			role_id TEXT NOT NULL,
+			is_active BOOLEAN DEFAULT TRUE,
+			deleted_at DATETIME
+		);
 	`).Error
 	assert.NoError(t, err)
 
@@ -110,6 +116,31 @@ func TestRoleRepository_Integration(t *testing.T) {
 		count, err := repo.CountPermissionsByIDs(ctx, []uuid.UUID{permID})
 		assert.NoError(t, err)
 		assert.Equal(t, int64(1), count)
+	})
+
+	t.Run("UserHasPermission reflects the user's current access", func(t *testing.T) {
+		userID := uuid.New()
+		require.NoError(t, db.Exec(
+			"INSERT INTO users (id, role_id, is_active) VALUES (?, ?, ?)",
+			userID, roleID, true,
+		).Error)
+
+		hasPerm, err := repo.UserHasPermission(ctx, userID, domain.PermissionCode("READ_USERS"))
+		require.NoError(t, err)
+		require.True(t, hasPerm)
+
+		require.NoError(t, db.Exec("UPDATE users SET is_active = ? WHERE id = ?", false, userID).Error)
+		hasPerm, err = repo.UserHasPermission(ctx, userID, domain.PermissionCode("READ_USERS"))
+		require.NoError(t, err)
+		require.False(t, hasPerm)
+
+		require.NoError(t, db.Exec(
+			"UPDATE users SET is_active = ?, deleted_at = CURRENT_TIMESTAMP WHERE id = ?",
+			true, userID,
+		).Error)
+		hasPerm, err = repo.UserHasPermission(ctx, userID, domain.PermissionCode("READ_USERS"))
+		require.NoError(t, err)
+		require.False(t, hasPerm)
 	})
 
 	t.Run("Delete removes the role", func(t *testing.T) {

@@ -29,7 +29,7 @@ func RequirePermission(
 				return
 			}
 
-			hasPermission, err := roleRepo.RoleHasPermission(r.Context(), claims.RoleID, permission)
+			hasPermission, err := roleRepo.UserHasPermission(r.Context(), claims.UserID, permission)
 			if err != nil {
 				platform.ErrorWithCodeJSON(w, http.StatusInternalServerError, platform.CodeInternalError, "Erro ao verificar a permissão")
 				return

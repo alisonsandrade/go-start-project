@@ -17,6 +17,11 @@ func (m *MockRoleRepo) RoleHasPermission(ctx context.Context, roleID uuid.UUID, 
 	return args.Bool(0), args.Error(1)
 }
 
+func (m *MockRoleRepo) UserHasPermission(ctx context.Context, userID uuid.UUID, code domain.PermissionCode) (bool, error) {
+	args := m.Called(userID, code)
+	return args.Bool(0), args.Error(1)
+}
+
 func (m *MockRoleRepo) Create(ctx context.Context, role *domain.RoleEntity) error {
 	return m.Called(role).Error(0)
 }

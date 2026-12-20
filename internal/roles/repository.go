@@ -27,6 +27,7 @@ type RoleRepository interface {
 		roleID uuid.UUID,
 		permissionIDs []uuid.UUID,
 	) error
+	UserHasPermission(ctx context.Context, userID uuid.UUID, code domain.PermissionCode) (bool, error)
 }
 
 type roleRepository struct {
@@ -191,4 +192,19 @@ func (r *roleRepository) CountPermissionsByIDs(
 	}
 
 	return count, nil
+}
+
+// UserHasPermission reports whether the user (by ID) has the specified permission (by code). It only considers active users who are not deleted.
+func (r *roleRepository) UserHasPermission(ctx context.Context, userID uuid.UUID, code domain.PermissionCode) (bool, error) {
+	var count int64
+	err := r.db.WithContext(ctx).
+		Table("users AS u").
+		Joins("JOIN role_permissions AS rp ON rp.role_id = u.role_id").
+		Joins("JOIN permissions AS p ON p.id = rp.permission_id").
+		Where("u.id = ? AND u.is_active = ? AND u.deleted_at IS NULL AND p.code = ?", userID, true, string(code)).
+		Count(&count).Error
+	if err != nil {
+		return false, err
+	}
+	return count > 0, nil
 }
